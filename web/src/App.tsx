@@ -19,6 +19,7 @@ import {
 } from "./chain";
 import { Fork } from "./Fork";
 import Judge from "./Judge";
+import Receipt from "./Receipt";
 import type { LatchPose } from "./Latch3D";
 
 const Latch3D = lazy(() => import("./Latch3D"));
@@ -41,6 +42,8 @@ function useHashRoute() {
   const m = hash.match(/^#\/job\/(\d+)/);
   if (m) return { page: "job" as const, id: BigInt(m[1]) };
   if (/^#\/judge/.test(hash)) return { page: "judge" as const };
+  const r = hash.match(/^#\/receipt\/(\d+)/);
+  if (r) return { page: "receipt" as const, id: BigInt(r[1]) };
   return { page: "home" as const };
 }
 
@@ -103,6 +106,7 @@ export default function App() {
       )}
       {ctx && route.page === "job" && <JobPage key={route.id.toString()} ctx={ctx} id={route.id} wallet={wallet} />}
       {ctx && route.page === "judge" && <Judge ctx={ctx} />}
+      {ctx && route.page === "receipt" && <Receipt key={route.id.toString()} ctx={ctx} id={route.id} />}
       {ctx && route.page === "home" && <Home ctx={ctx} wallet={wallet} />}
       {ctx && <Health ctx={ctx} />}
     </div>
@@ -132,14 +136,16 @@ export function Backdrop() {
 
 // ------------------------------------------------------------------- home
 
+const MAX_DEMO_WINDOW = 300;
+
 function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     client: "",
     amount: "0.001",
-    deliver: "10",
+    deliver: "2",
     deliverUnit: "min",
-    review: "90",
+    review: "60",
     reviewUnit: "s",
     terms: "Logo for a coffee cart: SVG + PNG, two color variants, one revision round.",
   });
@@ -151,6 +157,11 @@ function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setMsg(undefined);
+    const dSec = Number(form.deliver) * unit(form.deliverUnit), rSec = Number(form.review) * unit(form.reviewUnit);
+    if (dSec > MAX_DEMO_WINDOW || rSec > MAX_DEMO_WINDOW) {
+      setMsg(`On this testnet demo, keep both windows at ${MAX_DEMO_WINDOW / 60} minutes or less (see the note below the form).`);
+      return;
+    }
     setBusy(true);
     try {
       const account = wallet.account ?? (await wallet.connect());
@@ -228,12 +239,16 @@ function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
                 <option value="s">seconds</option><option value="min">minutes</option><option value="h">hours</option><option value="d">days</option>
               </select>
             </span>
-            <small>Use 60–120 seconds for a live demo, days for real work.</small>
+            <small>60–120 seconds is enough to watch Reactive settle it live.</small>
           </label>
           <div className="wide actions">
             <button disabled={busy}>{busy ? "Creating job…" : "Create job and get link"}</button>
             {msg && <span className="bad">{msg}</span>}
           </div>
+          <p className="wide muted small">
+            Testnet demo: windows are capped at {MAX_DEMO_WINDOW / 60} minutes. While a job is pending, the reactive contract listens to the Cron10 heartbeat, and
+            every tick is billed in lREACT, so a job left open for days would drain this demo's testnet budget. A production deployment would use Cron100 or slower.
+          </p>
         </form>
       </section>
     </main>
@@ -569,7 +584,9 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
         <Fallback ctx={ctx} job={job} busy={!!busy} onRun={() => run("Fallback", "fallbackSettle", [job.id])} />
       )}
 
-      {(job.status === "Released" || job.status === "Refunded" || job.status === "Cancelled") && <p>This job is settled. Nothing else to do.</p>}
+      {(job.status === "Released" || job.status === "Refunded" || job.status === "Cancelled") && (
+        <p>This job is settled. Nothing else to do. {job.status !== "Cancelled" && <a href={`#/receipt/${job.id}`}>View the receipt</a>}</p>
+      )}
       {!isClient && !isFreelancer && wallet.account && job.status !== "Released" && job.status !== "Refunded" && (
         <p className="muted">This wallet is not a party to the job.</p>
       )}

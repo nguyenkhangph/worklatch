@@ -50,7 +50,7 @@ Each `react()` transaction is confirmed by `rnk_getCallBackLogs` at its Lasna bl
 
 **Demo video:** https://youtu.be/cLb3QLiSz_Y · **Web app:** https://worklatch.xyz (try [job #8](https://worklatch.xyz/#/job/8), the revision run)
 
-Every job page in the web app shows the same chain for that job, live: the Sepolia transaction for each step, the Lasna `react()` transaction that handled it, the callback transaction, and the `rnk_getCallBackLogs` check.
+Every settled job also has a printable receipt (`worklatch.xyz/#/receipt/<id>`, e.g. [job #8](https://worklatch.xyz/#/receipt/8)) with the terms, the delivered file hash, how it settled and every transaction, plus a drop-zone to check a received file against the delivered hash. Every job page in the web app shows the same chain for that job, live: the Sepolia transaction for each step, the Lasna `react()` transaction that handled it, the callback transaction, and the `rnk_getCallBackLogs` check.
 
 ## How it works
 
@@ -101,7 +101,7 @@ We raised `CALLBACK_GAS_LIMIT` to 1 000 000 (fees are charged on gas used, not t
 ### 1. Tests
 
 ```bash
-cd contracts && forge test     # 52 unit and fuzz tests + 4 invariants, also run in CI on every push
+cd contracts && forge test     # 59 unit and fuzz tests + 4 invariants, also run in CI on every push
 ```
 
 `test/Invariant.t.sol` throws random sequences at the escrow (create, fund, submit, approve, revisions, dispute, agreed splits, concessions, Reactive callbacks at any time and any number of times, fallbacks, proxy fee collection, clock jumps up to 40 days) and checks after every call that escrowed and owed money is fully backed, `totalLocked` equals the sum of open jobs, every wei that came in is either locked or was settled exactly once, and a settled job never changes again.
@@ -158,6 +158,7 @@ Reactive library: `contracts/lib/reactive-lib-omni`, vendored from [Reactive-Net
 
 - No arbitration. A dispute locks the funds until the two sides agree a split (`proposeSplit` + `acceptSplit`) or one side gives in. That is deliberate: an arbiter would need an oracle or a person, which breaks "set it and forget it".
 - Native ETH only, one milestone per job.
+- The live testnet demo caps both windows at 5 minutes in the web form. While any job is pending the reactive contract listens to Cron10, and each tick is billed (about 0.05 lREACT per minute on Lasna), so a job left open for days would drain the demo budget. A production deployment would use Cron100 or Cron1000 and a funded reserve.
 - If Reactive is down or out of funds, `fallbackSettle()` lets anyone apply the same rule by hand one day after the deadline (button on the job page). Jobs #5 to #7 on v2 use it.
 - Testnet only, not audited.
 

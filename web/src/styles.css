@@ -292,3 +292,12 @@ table.runs td code { white-space: nowrap; }
 .split .row input { width: 90px; }
 .split .row button { margin-top: 0; }
 .revnote { background: #b8862b14; border-radius: 10px; padding: 10px 12px; }
+.receipt h1 { font: 800 clamp(30px, 4vw, 44px)/1.05 var(--display); margin: 0; }
+.receipt .panel + .panel { margin-top: 20px; }
+.rc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.rc-amount { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
+.rc-amount b { font: 800 40px/1 var(--display); }
+.rc-outcome { font-weight: 600; margin: 6px 0 14px; }
+.rc-check { display: grid; gap: 6px; margin-top: 16px; padding: 14px; border: 1px dashed #12302b40; border-radius: 12px; }
+.rc-check .ok { color: #1d7a4f; } .rc-check .bad { color: #b3261e; }
+@media print { .noprint, header, footer, .paper, .backdrop { display: none !important; } .panel { box-shadow: none !important; border: 1px solid #ccc; } body { background: #fff; } }

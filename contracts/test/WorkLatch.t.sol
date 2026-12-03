@@ -998,4 +998,118 @@ contract WorkLatchTest is Test {
         assertEq(freelancer.balance - f0, AMOUNT * 9_750 / 10_000);
         assertEq(escrow.totalLocked(), 0);
     }
+
+    // ------------------------------------------------------- v2: combos
+
+    function test_revision_thenApprovePaysImmediately() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        vm.prank(client);
+        escrow.requestRevision(id, "tweak");
+        _submit(id);
+        relay();
+        uint256 before = freelancer.balance;
+        vm.prank(client);
+        escrow.approve(id);
+        loop();
+        assertEq(uint8(_status(id)), uint8(WorkLatchEscrow.Status.Released));
+        assertEq(freelancer.balance - before, AMOUNT * 9_750 / 10_000);
+        assertFalse(rc.cronActive());
+    }
+
+    function test_revision_thenDispute_thenSplit() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        vm.prank(client);
+        escrow.requestRevision(id, "tweak");
+        _submit(id);
+        vm.prank(client);
+        escrow.dispute(id, "still wrong");
+        relay();
+        assertEq(rc.pendingCount(), 0);
+        vm.prank(client);
+        escrow.proposeSplit(id, 3_000);
+        vm.prank(freelancer);
+        escrow.acceptSplit(id, 3_000);
+        assertEq(uint8(_status(id)), uint8(WorkLatchEscrow.Status.Released));
+        assertEq(escrow.totalLocked(), 0);
+    }
+
+    function test_revision_keepsFundsAndGasBudgetUntouched() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        uint256 budget = escrow.gasBudget();
+        uint256 bal = address(escrow).balance;
+        vm.prank(client);
+        escrow.requestRevision(id, "x");
+        assertEq(escrow.totalLocked(), AMOUNT);
+        assertEq(escrow.gasBudget(), budget);
+        assertEq(address(escrow).balance, bal);
+    }
+
+    function test_revision_fallbackUsesTheNewDeadline() public {
+        uint256 id = _create();
+        _fund(id);
+        vm.warp(block.timestamp + DELIVER - 10);
+        _submit(id);
+        vm.prank(client);
+        escrow.requestRevision(id, "x");
+        uint64 newDeadline = escrow.getJob(id).deliverDeadline;
+        // a day later the new deadline + delay has not passed yet
+        vm.warp(block.timestamp + 1 days);
+        vm.expectRevert(WorkLatchEscrow.TooEarly.selector);
+        escrow.fallbackSettle(id);
+        vm.warp(uint256(newDeadline) + 1 days);
+        uint256 before = client.balance;
+        escrow.fallbackSettle(id);
+        assertEq(client.balance - before, AMOUNT);
+    }
+
+    function test_split_cannotBeAcceptedTwiceOrByStranger() public {
+        uint256 id = _disputed();
+        vm.prank(freelancer);
+        escrow.proposeSplit(id, 5_000);
+        vm.prank(stranger);
+        vm.expectRevert(WorkLatchEscrow.NotAuthorized.selector);
+        escrow.acceptSplit(id, 5_000);
+        vm.prank(client);
+        escrow.acceptSplit(id, 5_000);
+        vm.prank(client);
+        vm.expectRevert(abi.encodeWithSelector(WorkLatchEscrow.BadStatus.selector, WorkLatchEscrow.Status.Released));
+        escrow.acceptSplit(id, 5_000);
+        vm.prank(address(proxy));
+        escrow.release(address(rc), id); // a late Reactive callback changes nothing
+        assertEq(escrow.totalLocked(), 0);
+    }
+
+    function test_split_lateCallbacksAfterSplitAreIgnored() public {
+        uint256 id = _disputed();
+        vm.prank(client);
+        escrow.proposeSplit(id, 5_000);
+        vm.prank(freelancer);
+        escrow.acceptSplit(id, 5_000);
+        uint256 f = freelancer.balance;
+        uint256 c = client.balance;
+        vm.startPrank(address(proxy));
+        escrow.release(address(rc), id);
+        escrow.refund(address(rc), id);
+        vm.stopPrank();
+        assertEq(freelancer.balance, f);
+        assertEq(client.balance, c);
+    }
+
+    function testFuzz_splitConservesValue(uint16 bps) public {
+        bps = uint16(bound(bps, 0, 10_000));
+        uint256 id = _disputed();
+        uint256 total = client.balance + freelancer.balance + feeTo.balance + address(escrow).balance;
+        vm.prank(freelancer);
+        escrow.proposeSplit(id, bps);
+        vm.prank(client);
+        escrow.acceptSplit(id, bps);
+        assertEq(client.balance + freelancer.balance + feeTo.balance + address(escrow).balance, total);
+        assertEq(escrow.totalLocked(), 0);
+    }
 }
