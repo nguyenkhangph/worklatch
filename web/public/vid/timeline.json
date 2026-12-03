@@ -1,5 +1,5 @@
 {
- "total": 138.0,
+ "total": 143.0,
  "scenes": [
   {
    "id": "problem",
@@ -20,80 +20,88 @@
   {
    "id": "approve",
    "from": 22.0,
-   "to": 30.5,
+   "to": 29.5,
    "voiceAt": 22.4,
    "voiceLen": 5.85,
    "text": "If the client approves, Reactive sees the event on Sepolia and pays the freelancer in seconds."
   },
   {
    "id": "silent",
-   "from": 30.5,
-   "to": 39.5,
-   "voiceAt": 30.9,
-   "voiceLen": 7.7,
-   "text": "If the client stays silent, nothing happens on chain. Reactive's Cron heartbeat notices the deadline, and pays out anyway."
+   "from": 29.5,
+   "to": 37.5,
+   "voiceAt": 29.9,
+   "voiceLen": 5.72,
+   "text": "If the client stays silent, Reactive's Cron heartbeat notices the deadline, and pays out anyway."
+  },
+  {
+   "id": "revision",
+   "from": 37.5,
+   "to": 49.0,
+   "voiceAt": 37.9,
+   "voiceLen": 10.11,
+   "text": "Not happy yet? The client can ask for changes, twice at most. The money stays locked, the delivery clock restarts, and Reactive re-arms its timer on its own."
   },
   {
    "id": "dispute",
-   "from": 39.5,
-   "to": 48.5,
-   "voiceAt": 39.9,
-   "voiceLen": 7.42,
-   "text": "A dispute inside the review window blocks the payment. There is no arbiter, so the funds stay locked until one side gives in."
+   "from": 49.0,
+   "to": 59.5,
+   "voiceAt": 49.4,
+   "voiceLen": 9.11,
+   "text": "A dispute blocks the automatic payment. There is no arbiter: one side offers a split, the other accepts, and the contract settles both sides at once."
   },
   {
    "id": "refund",
-   "from": 48.5,
-   "to": 56.5,
-   "voiceAt": 48.9,
+   "from": 59.5,
+   "to": 66.5,
+   "voiceAt": 59.9,
    "voiceLen": 4.29,
    "text": "And if the work never arrives, the client gets the money back. Automatically."
   },
   {
    "id": "arch",
-   "from": 56.5,
-   "to": 73.5,
-   "voiceAt": 57.0,
-   "voiceLen": 15.55,
-   "text": "Under the hood, there are two contracts. The escrow lives on Sepolia. The reactive contract on Lasna mirrors every funded job, listens to the Cron heartbeat only while a job is pending, and sends release or refund back through the callback proxy."
+   "from": 66.5,
+   "to": 80.5,
+   "voiceAt": 67.0,
+   "voiceLen": 12.44,
+   "text": "Under the hood, there are two contracts. The escrow lives on Sepolia. The reactive contract on Lasna mirrors every job, follows every revision, and listens to Cron only while something is pending."
   },
   {
    "id": "code",
-   "from": 73.5,
-   "to": 88.5,
-   "voiceAt": 73.9,
-   "voiceLen": 13.63,
-   "text": "The escrow never trusts the automation blindly. Every callback checks the proxy, the sender, the clock and the job, so an early or duplicate callback does nothing. And callback fees can never touch a client's escrow."
+   "from": 80.5,
+   "to": 92.5,
+   "voiceAt": 80.9,
+   "voiceLen": 10.35,
+   "text": "The escrow never trusts the automation blindly. Every callback checks the proxy, the sender, the clock and the job, so an early or duplicate callback does nothing."
   },
   {
    "id": "proof",
-   "from": 88.5,
-   "to": 108.5,
-   "voiceAt": 89.0,
-   "voiceLen": 14.57,
-   "text": "Here it is, running live. Job one was funded and delivered, then the client went quiet. On Lasna, a Cron tick ran react and requested one callback. Reactscan shows it confirmed on Sepolia, where the escrow paid the freelancer."
+   "from": 92.5,
+   "to": 113.5,
+   "voiceAt": 93.0,
+   "voiceLen": 18.5,
+   "text": "Here it is, live. The judge page lists every branch with its transactions, and reads each job straight from the chain. In job eight the client asked for changes: Lasna re-armed the timer, the freelancer resubmitted, and a Cron tick paid. Reactscan shows the callback confirmed on Sepolia."
   },
   {
    "id": "gas",
-   "from": 108.5,
-   "to": 124.5,
-   "voiceAt": 108.9,
-   "voiceLen": 14.55,
-   "text": "Our first deployment taught us something. Every callback arrived, but release ran out of gas: the proxy forwarded only fifty seven thousand. We raised the limit, added a test that reproduces it, and the next run paid on the first try."
+   "from": 113.5,
+   "to": 129.5,
+   "voiceAt": 113.9,
+   "voiceLen": 14.74,
+   "text": "Testnet taught us two things. The callback proxy keeps part of the gas, so release needs a million. And a reactive contract that runs out of funds misses events. The escrow refused every late callback, and a fallback settles anything it missed."
   },
   {
    "id": "tests",
-   "from": 124.5,
-   "to": 131.5,
-   "voiceAt": 124.9,
-   "voiceLen": 5.46,
-   "text": "Thirty one tests cover every branch, forged callbacks, retries and gas isolation."
+   "from": 129.5,
+   "to": 136.0,
+   "voiceAt": 129.9,
+   "voiceLen": 4.29,
+   "text": "Fifty two tests and four invariants prove that money is never paid twice."
   },
   {
    "id": "outro",
-   "from": 131.5,
-   "to": 138.0,
-   "voiceAt": 132.0,
+   "from": 136.0,
+   "to": 143.0,
+   "voiceAt": 136.5,
    "voiceLen": 3.01,
    "text": "WorkLatch. Send one link, and get paid without asking."
   }

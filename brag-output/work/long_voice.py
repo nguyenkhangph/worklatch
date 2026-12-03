@@ -13,16 +13,17 @@ SR = 44100
 SCENES = [
     ("problem", 9.0, 0.5, "Freelancers finish the work, then chase the payment. Platforms hold the money, and most crypto escrows still need someone to click release."),
     ("flow", 12.0, 0.4, "With WorkLatch, the freelancer creates a job and sends one link. The client funds it once. The freelancer submits a hash of the file, so both sides can prove what was delivered."),
-    ("approve", 8.5, 0.4, "If the client approves, Reactive sees the event on Sepolia and pays the freelancer in seconds."),
-    ("silent", 9.0, 0.4, "If the client stays silent, nothing happens on chain. Reactive's Cron heartbeat notices the deadline, and pays out anyway."),
-    ("dispute", 9.0, 0.4, "A dispute inside the review window blocks the payment. There is no arbiter, so the funds stay locked until one side gives in."),
-    ("refund", 8.0, 0.4, "And if the work never arrives, the client gets the money back. Automatically."),
-    ("arch", 14.0, 0.5, "Under the hood, there are two contracts. The escrow lives on Sepolia. The reactive contract on Lasna mirrors every funded job, listens to the Cron heartbeat only while a job is pending, and sends release or refund back through the callback proxy."),
-    ("code", 14.0, 0.4, "The escrow never trusts the automation blindly. Every callback checks the proxy, the sender, the clock and the job, so an early or duplicate callback does nothing. And callback fees can never touch a client's escrow."),
-    ("proof", 20.0, 0.5, "Here it is, running live. Job one was funded and delivered, then the client went quiet. On Lasna, a Cron tick ran react and requested one callback. Reactscan shows it confirmed on Sepolia, where the escrow paid the freelancer."),
-    ("gas", 13.0, 0.4, "Our first deployment taught us something. Every callback arrived, but release ran out of gas: the proxy forwarded only fifty seven thousand. We raised the limit, added a test that reproduces it, and the next run paid on the first try."),
-    ("tests", 6.0, 0.4, "Thirty one tests cover every branch, forged callbacks, retries and gas isolation."),
-    ("outro", 6.5, 0.5, "WorkLatch. Send one link, and get paid without asking."),
+    ("approve", 7.5, 0.4, "If the client approves, Reactive sees the event on Sepolia and pays the freelancer in seconds."),
+    ("silent", 8.0, 0.4, "If the client stays silent, Reactive's Cron heartbeat notices the deadline, and pays out anyway."),
+    ("revision", 9.5, 0.4, "Not happy yet? The client can ask for changes, twice at most. The money stays locked, the delivery clock restarts, and Reactive re-arms its timer on its own."),
+    ("dispute", 9.5, 0.4, "A dispute blocks the automatic payment. There is no arbiter: one side offers a split, the other accepts, and the contract settles both sides at once."),
+    ("refund", 7.0, 0.4, "And if the work never arrives, the client gets the money back. Automatically."),
+    ("arch", 13.0, 0.5, "Under the hood, there are two contracts. The escrow lives on Sepolia. The reactive contract on Lasna mirrors every job, follows every revision, and listens to Cron only while something is pending."),
+    ("code", 12.0, 0.4, "The escrow never trusts the automation blindly. Every callback checks the proxy, the sender, the clock and the job, so an early or duplicate callback does nothing."),
+    ("proof", 21.0, 0.5, "Here it is, live. The judge page lists every branch with its transactions, and reads each job straight from the chain. In job eight the client asked for changes: Lasna re-armed the timer, the freelancer resubmitted, and a Cron tick paid. Reactscan shows the callback confirmed on Sepolia."),
+    ("gas", 15.0, 0.4, "Testnet taught us two things. The callback proxy keeps part of the gas, so release needs a million. And a reactive contract that runs out of funds misses events. The escrow refused every late callback, and a fallback settles anything it missed."),
+    ("tests", 6.5, 0.4, "Fifty two tests and four invariants prove that money is never paid twice."),
+    ("outro", 7.0, 0.5, "WorkLatch. Send one link, and get paid without asking."),
 ]
 
 def synth(text):

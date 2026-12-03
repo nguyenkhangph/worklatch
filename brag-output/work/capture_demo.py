@@ -51,6 +51,10 @@ async def main():
         if mode == "stills":
             for s in sys.argv[2:]:
                 t = float(s)
+                jump = round((t - 1.0) * 1000) - elapsed_ms
+                if jump > 0:
+                    await pg.clock.fast_forward(jump)
+                    elapsed_ms += jump
                 await goto_t(t)
                 await pg.wait_for_timeout(60)
                 await pg.screenshot(path=f"{OUT}/dstill_{t:05.2f}.png")

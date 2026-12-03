@@ -89,3 +89,7 @@
 .arch { max-height: 600px; }
 .subs { max-width: 1720px; font-size: 32px; }
 .gas-n { font-size: 60px; white-space: nowrap; }
+.split-card { position: absolute; right: 110px; top: 300px; z-index: 3; display: grid; gap: 14px; }
+.split-card div { background: rgba(14, 38, 34, 0.82); border: 1px solid rgba(88, 214, 189, 0.35); border-radius: 16px; padding: 14px 22px; min-width: 330px; display: flex; flex-direction: column; gap: 2px; }
+.split-card span { color: #9fc4bb; font: 500 20px/1.2 "IBM Plex Sans", sans-serif; }
+.split-card b { color: #f4efe2; font: 700 30px/1.2 "Bricolage Grotesque", sans-serif; }

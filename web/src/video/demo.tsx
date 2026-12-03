@@ -91,13 +91,21 @@ const BRANCHES: Record<string, BranchSpec> = {
     at: (lt) => lt < 5.2 ? { pose: "locked", ring: "review", progress: clamp(1 - lt / 5), status: "Submitted" }
       : { pose: "released", ring: "none", progress: 0, status: "Released", reason: 1 },
   },
+  revision: {
+    n: 3, title: "The client asks for changes", outcome: "Clock restarts, Reactive re-arms",
+    at: (lt) => lt < 2.4 ? { pose: "locked", ring: "review", progress: 0.7 - lt * 0.05, status: "Submitted" }
+      : lt < 7.8 ? { pose: "locked", ring: "deliver", progress: clamp(1 - (lt - 2.4) / 7), status: "Funded" }
+      : lt < 9.2 ? { pose: "locked", ring: "review", progress: clamp(1 - (lt - 7.8) / 1.4), status: "Submitted" }
+      : { pose: "released", ring: "none", progress: 0, status: "Released", reason: 1 },
+  },
   dispute: {
-    n: 3, title: "The client disputes", outcome: "Auto-pay blocked, funds stay locked",
-    at: (lt) => lt < 3 ? { pose: "locked", ring: "review", progress: 0.7 - lt * 0.05, status: "Submitted" }
-      : { pose: "disputed", ring: "none", progress: 0, status: "Disputed" },
+    n: 4, title: "The client disputes", outcome: "No auto-pay. Settle with a split",
+    at: (lt) => lt < 2.4 ? { pose: "locked", ring: "review", progress: 0.7 - lt * 0.05, status: "Submitted" }
+      : lt < 7.6 ? { pose: "disputed", ring: "none", progress: 0, status: "Disputed" }
+      : { pose: "released", ring: "none", progress: 0, status: "Released", reason: 4 },
   },
   refund: {
-    n: 4, title: "The work never arrives", outcome: "The client is refunded",
+    n: 5, title: "The work never arrives", outcome: "The client is refunded",
     at: (lt) => lt < 4.4 ? { pose: "locked", ring: "deliver", progress: clamp(1 - lt / 4.2), status: "Funded" }
       : { pose: "refunded", ring: "none", progress: 0, status: "Refunded" },
   },
@@ -169,7 +177,14 @@ const TESTS = [
   "test_manyJobs_cronStaysOnUntilLastSettles",
   "test_givesUpAfterMaxAttempts",
   "test_releaseFailsWith57kLikeOnSepolia",
+  "test_revision_resetsDeadlineAndReactiveRearmsRefund",
+  "test_revision_ignoredThenClientRefunded",
+  "test_split_settlesBothSidesWithFeeOnFreelancerPart",
+  "test_split_counterOfferReplacesAndMustMatch",
   "testFuzz_settlementConservesValue",
+  "invariant_solvent",
+  "invariant_conservation",
+  "invariant_terminalStatesStick",
 ];
 
 function Demo({ tl }: { tl: Timeline }) {
@@ -189,7 +204,7 @@ function Demo({ tl }: { tl: Timeline }) {
   const cur = tl.scenes.find((s) => t >= s.from && t < s.to) ?? tl.scenes[tl.scenes.length - 1];
   const lt = t - cur.from;
   const alpha = Math.min(clamp(lt / 0.3), clamp((cur.to - t) / 0.3));
-  const dark = ["approve", "silent", "dispute", "refund", "outro"].includes(cur.id);
+  const dark = ["approve", "silent", "revision", "dispute", "refund", "outro"].includes(cur.id);
 
   let body: React.ReactNode = null;
   switch (cur.id) {
@@ -225,13 +240,14 @@ function Demo({ tl }: { tl: Timeline }) {
             ))}
           </div>
           <Up t={lt} at={0.6} className="flow-shot">
-            <Browser src="/vid/app-job1.jpg" url="worklatch / job #1" style={{ transform: `scale(${1 + lt * 0.004})` }} />
+            <Browser src="/vid/app-job8.jpg" url="worklatch.xyz/#/job/8" style={{ transform: `scale(${1 + lt * 0.004})` }} />
           </Up>
         </div>
       );
       break;
     case "approve":
     case "silent":
+    case "revision":
     case "dispute":
     case "refund": {
       const b = BRANCHES[cur.id];
@@ -240,10 +256,24 @@ function Demo({ tl }: { tl: Timeline }) {
         <div className="branch">
           <Latch3D key={cur.id} mode="live" pose={st.pose} ring={st.ring} progress={st.progress} className="branch-latch" label={b.outcome} />
           <div className="branch-head">
-            <span className="chip">{b.n} of 4</span>
+            <span className="chip">{b.n} of 5</span>
             <Up t={lt} at={0.2} className="branch-title">{b.title}</Up>
             <Up t={lt} at={0.6} className="branch-out">{b.outcome}</Up>
           </div>
+          {cur.id === "dispute" && lt > 4.6 && (
+            <div className="split-card" style={{ opacity: rise(lt, 4.6, 0.4) }}>
+              <div><span>Freelancer offers</span><b>50 / 50</b></div>
+              <div style={{ opacity: rise(lt, 6.4, 0.4) }}><span>Client</span><b>accepts</b></div>
+              <div style={{ opacity: rise(lt, 7.6, 0.4) }}><span>One transaction</span><b>both sides paid</b></div>
+            </div>
+          )}
+          {cur.id === "revision" && lt > 2.2 && (
+            <div className="split-card" style={{ opacity: rise(lt, 2.2, 0.4) }}>
+              <div><span>requestRevision</span><b>1 of 2</b></div>
+              <div style={{ opacity: rise(lt, 3.6, 0.4) }}><span>Delivery clock</span><b>restarted</b></div>
+              <div style={{ opacity: rise(lt, 7.8, 0.4) }}><span>Resubmitted, client silent</span><b>paid by Cron</b></div>
+            </div>
+          )}
           <div className="branch-fork">
             <Fork key={`${cur.id}-${st.status}`} status={st.status} releaseReason={st.reason} />
           </div>
@@ -269,14 +299,14 @@ function Demo({ tl }: { tl: Timeline }) {
                 <text x="60" y="180" className="bx-k">Ethereum Sepolia</text>
                 <text x="60" y="235" className="bx-h">WorkLatchEscrow</text>
                 <text x="60" y="285" className="bx-p">holds the money, checks every callback</text>
-                <text x="60" y="455" className="bx-a">0xff94…e667</text>
+                <text x="60" y="455" className="bx-a">0xb9f8…5469</text>
               </g>
               <g opacity={rise(lt, 1.6, 0.5)}>
                 <rect x="1040" y="120" width="520" height="380" rx="28" className="box dark" />
                 <text x="1080" y="180" className="bx-k l">Reactive Lasna</text>
                 <text x="1080" y="235" className="bx-h l">WorkLatchReactive</text>
                 <text x="1080" y="285" className="bx-p l">mirrors funded jobs, decides when to pay</text>
-                <text x="1080" y="455" className="bx-a l">0x1959…6814</text>
+                <text x="1080" y="455" className="bx-a l">0xB95f…9891</text>
                 <circle cx="1470" cy="200" r={14 + tick * 26} fill="none" stroke="#58d6bd" strokeWidth="3" opacity={(1 - tick) * rise(lt, 5, 0.4)} />
                 <circle cx="1470" cy="200" r="12" fill="#58d6bd" opacity={rise(lt, 5, 0.4)} />
                 <text x="1440" y="160" className="bx-cron" opacity={rise(lt, 5, 0.4)}>Cron</text>
@@ -284,8 +314,8 @@ function Demo({ tl }: { tl: Timeline }) {
               <g opacity={rise(lt, 2.4, 0.5)}>
                 <line x1="560" y1="240" x2="1020" y2="240" stroke="#12302b" strokeWidth="3" markerEnd="url(#ah)" />
                 <text x="790" y="215" textAnchor="middle" className="ar-t">events</text>
-                {["JobFunded", "DeliverableSubmitted", "JobApproved", "JobDisputed"].map((e, i) => (
-                  <text key={e} x="790" y={278 + i * 30} textAnchor="middle" className="ar-e" opacity={0.35 + 0.65 * clamp(1 - Math.abs(((lt * 0.6) % 4) - i))}>{e}</text>
+                {["JobFunded", "DeliverableSubmitted", "RevisionRequested", "JobApproved", "JobDisputed"].map((e, i) => (
+                  <text key={e} x="790" y={278 + i * 30} textAnchor="middle" className="ar-e" opacity={0.35 + 0.65 * clamp(1 - Math.abs(((lt * 0.6) % 5) - i))}>{e}</text>
                 ))}
                 {pulses.map((p, i) => p > 0 && p < 1 && <circle key={i} cx={560 + p * 460} cy={240} r="9" fill="#e0b24a" />)}
               </g>
@@ -304,14 +334,14 @@ function Demo({ tl }: { tl: Timeline }) {
       );
     }
     case "code": {
-      const d = (cur.to - cur.from) / 3;
-      const i = Math.min(2, Math.floor(lt / d));
+      const d = (cur.to - cur.from) / 2;
+      const i = Math.min(1, Math.floor(lt / d));
       const c = CODE[i];
       const llt = lt - i * d;
       body = (
         <div className="col pad">
           <Up t={lt} at={0.2} className="h2">Trust nothing, check everything.</Up>
-          <div className="code" style={{ opacity: i < 2 ? Math.min(rise(llt, 0.05, 0.35), clamp((d - llt) / 0.3)) : rise(llt, 0.05, 0.35) }}>
+          <div className="code" style={{ opacity: i < 1 ? Math.min(rise(llt, 0.05, 0.35), clamp((d - llt) / 0.3)) : rise(llt, 0.05, 0.35) }}>
             <div className="code-file">{c.file}</div>
             <pre>
               {c.lines.map((l, k) => (
@@ -325,9 +355,9 @@ function Demo({ tl }: { tl: Timeline }) {
     }
     case "proof": {
       const shots = [
-        { src: "/vid/app-proof.jpg", url: "worklatch / job #1 (live data from Sepolia + Lasna)", until: 6.5, cap: "Job #1 on the live app: every step with its transaction", marks: [{ x: 410, y: 472, w: 470, h: 96, at: 3.2, label: "Cron tick, then paid" }] },
-        { src: "/vid/rs-react.jpg", url: "lasna.reactscan.net / tx 0x89853c80…", until: 13.5, cap: "Reactscan: the react() triggered by Cron, one callback, confirmed on Sepolia", marks: [{ x: 586, y: 446, w: 650, h: 56, at: 8.2, label: "Cron LogRecord" }, { x: 178, y: 606, w: 1200, h: 90, at: 10.2, label: "callback confirmed" }] },
-        { src: "/vid/bs-paid-internal.jpg", url: "eth-sepolia.blockscout.com / tx 0x1695b8fb…", until: 99, cap: "Blockscout: the escrow pays 0.001 ETH to the freelancer", marks: [{ x: 212, y: 486, w: 1134, h: 36, at: 15.2, label: "escrow → freelancer, 0.001 ETH" }] },
+        { src: "/vid/app-judge.jpg", url: "worklatch.xyz/#/judge (live data from Sepolia + Lasna)", until: 8.0, cap: "The judge page: every branch, its transactions, status read live", marks: [{ x: 377, y: 330, w: 805, h: 62, at: 4.2, label: "revision" }, { x: 377, y: 400, w: 805, h: 98, at: 5.6, label: "dispute → split" }] },
+        { src: "/vid/app-job8-proof.jpg", url: "worklatch.xyz/#/job/8", until: 15.5, cap: "Job #8: the client asked for changes, Reactive followed every step", marks: [{ x: 370, y: 298, w: 812, h: 66, at: 10.4, label: "timer re-armed on Lasna" }, { x: 370, y: 470, w: 812, h: 104, at: 12.6, label: "Cron tick, then paid" }] },
+        { src: "/vid/rs-react8.jpg", url: "lasna.reactscan.net / tx 0x516b4fac…", until: 99, cap: "Reactscan: the react() from a Cron tick, one callback, confirmed on Sepolia", marks: [{ x: 586, y: 484, w: 650, h: 22, at: 16.6, label: "Cron LogRecord" }, { x: 178, y: 607, w: 1200, h: 90, at: 18.0, label: "callback confirmed" }] },
       ];
       const k = shots.findIndex((s) => lt < s.until);
       const sh = shots[k];
@@ -352,18 +382,19 @@ function Demo({ tl }: { tl: Timeline }) {
           <div className="col">
             <Up t={lt} at={0.2} className="h2">What testnet taught us</Up>
             <Up t={lt} at={1.0}>
-              <Browser src="/vid/bs-failed.jpg" url="first deployment / every release() call" style={{ width: 900 }}>
-                <Mark x={210} y={444} w={1136} h={38} t={lt} at={3.4} label="Failed: out of gas, limit 57,542" />
+              <Browser src="/vid/bs-failed.jpg" url="first deployment / every release() call" style={{ width: 860 }}>
+                <Mark x={210} y={444} w={1136} h={38} t={lt} at={2.6} label="Failed: out of gas, limit 57,542" />
               </Browser>
             </Up>
           </div>
           <div className="col gas-r">
-            <Up t={lt} at={5.5} className="gas-n">
+            <Up t={lt} at={3.4} className="gas-n">
               <s>300,000</s> → 1,000,000
             </Up>
-            <Up t={lt} at={6.3} className="gas-p">callback gas limit: the proxy keeps its share</Up>
-            <Up t={lt} at={8.6} className="gas-test"><code>test_releaseFailsWith57kLikeOnSepolia</code> reproduces it</Up>
-            <Up t={lt} at={11.2} className="gas-ok">Next run: paid on the first callback</Up>
+            <Up t={lt} at={4.2} className="gas-p">callback gas: the proxy keeps its share</Up>
+            <Up t={lt} at={7.2} className="gas-test">Reactive ran out of lREACT twice: events missed while paused</Up>
+            <Up t={lt} at={10.2} className="gas-test">Every late callback ignored by the escrow, nothing paid twice</Up>
+            <Up t={lt} at={12.6} className="gas-ok"><code>fallbackSettle()</code> settles what it missed</Up>
           </div>
         </div>
       );
@@ -372,8 +403,8 @@ function Demo({ tl }: { tl: Timeline }) {
       body = (
         <div className="split pad">
           <div className="col">
-            <Up t={lt} at={0.1} className="big-n">31</Up>
-            <Up t={lt} at={0.4} className="h2">Foundry tests, all passing</Up>
+            <Up t={lt} at={0.1} className="big-n">52</Up>
+            <Up t={lt} at={0.4} className="h2">tests + 4 invariants, CI on every push</Up>
           </div>
           <div className="tests" style={{ transform: `translateY(${-lt * 28}px)` }}>
             {TESTS.map((x, i) => (
@@ -392,8 +423,9 @@ function Demo({ tl }: { tl: Timeline }) {
           <Up t={lt} at={0.3} className="outro-name">WorkLatch</Up>
           <Up t={lt} at={0.7} className="outro-tag">Send one link. Get paid without asking.</Up>
           <Up t={lt} at={1.3} className="outro-addr">
-            <span>Escrow on Ethereum Sepolia <code>0xff94A5F9CF0b0B0b77b62B625b1D243A5D29e667</code></span>
-            <span>Reactive on Lasna <code>0x1959FD38Ff664169D204179fAA41F974BD546814</code></span>
+            <span><b>worklatch.xyz</b> · github.com/nguyenkhangph/worklatch</span>
+            <span>Escrow on Ethereum Sepolia <code>0xb9f83fa8E13414c8EfBDe5BBB37AD2012eC05469</code></span>
+            <span>Reactive on Lasna <code>0xB95f830C465C3864b633Ab1fa65e91c899519891</code></span>
           </Up>
           <Up t={lt} at={1.8} className="outro-by">Built on Reactive Network</Up>
         </div>
