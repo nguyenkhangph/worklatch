@@ -48,7 +48,7 @@ Each `react()` transaction is confirmed by `rnk_getCallBackLogs` at its Lasna bl
 
 **What went wrong on v2, and what it taught us.** During the v2 run the reactive contract ran out of lREACT twice. On Lasna every `react()` costs 0.01 to 0.02 lREACT and Cron10 ticks about every 11 s while any job is pending, so a busy demo burns about 0.05 lREACT per minute; 0.4 lREACT lasted 8 minutes. While in debt the contract processes nothing, and the events it missed are not replayed. Consequences, all visible on-chain: job #10 was refunded only after we topped up; jobs #4 and #9 had settled while Reactive was paused, so it kept asking to settle them until `MAX_ATTEMPTS` (the escrow ignored every one, `CallbackIgnored`, and Reactive emitted `GaveUp`); jobs #5, #6 and #7 were funded while it was paused and are settled with `fallbackSettle()` one day after their deadlines, the safety net working for real. Fixes we would ship next: subscribe to `CallbackIgnored` and unwatch terminal jobs at once, and use Cron100 outside demos (10× cheaper, about 2 minutes of extra latency).
 
-**Demo video:** https://youtu.be/1edxJK3NcdM · **Web app:** https://worklatch.xyz (try [job #8](https://worklatch.xyz/#/job/8), the revision run)
+**Demo video:** https://youtu.be/cLb3QLiSz_Y · **Web app:** https://worklatch.xyz (try [job #8](https://worklatch.xyz/#/job/8), the revision run)
 
 Every job page in the web app shows the same chain for that job, live: the Sepolia transaction for each step, the Lasna `react()` transaction that handled it, the callback transaction, and the `rnk_getCallBackLogs` check.
 

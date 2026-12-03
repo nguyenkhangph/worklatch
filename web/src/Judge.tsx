@@ -15,7 +15,7 @@ type Run = {
 type Runs = { updated: string; runs: Run[] };
 
 const REPO = "https://github.com/nguyenkhangph/worklatch";
-const VIDEO = "https://youtu.be/1edxJK3NcdM";
+const VIDEO = "https://youtu.be/cLb3QLiSz_Y";
 
 /** One screen for reviewers: contracts, every branch run on testnet with its transactions,
  *  and the live status of each of those jobs read from the chain right now. */
