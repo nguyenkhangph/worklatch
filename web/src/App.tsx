@@ -18,6 +18,7 @@ import {
   type Job,
 } from "./chain";
 import { Fork } from "./Fork";
+import Judge from "./Judge";
 import type { LatchPose } from "./Latch3D";
 
 const Latch3D = lazy(() => import("./Latch3D"));
@@ -38,7 +39,9 @@ function useHashRoute() {
     return () => removeEventListener("hashchange", f);
   }, []);
   const m = hash.match(/^#\/job\/(\d+)/);
-  return m ? { page: "job" as const, id: BigInt(m[1]) } : { page: "home" as const };
+  if (m) return { page: "job" as const, id: BigInt(m[1]) };
+  if (/^#\/judge/.test(hash)) return { page: "judge" as const };
+  return { page: "home" as const };
 }
 
 function useNow() {
@@ -87,15 +90,20 @@ export default function App() {
           <img src="./latch.svg" alt="" width={28} height={28} />
           WorkLatch
         </a>
-        <button className="ghost" onClick={() => wallet.connect().catch((e) => alert(e.message))}>
-          {wallet.account ? short(wallet.account) : "Connect wallet"}
-        </button>
+        <nav className="topnav">
+          <a href="#/judge" className={route.page === "judge" ? "on" : undefined}>For judges</a>
+          <button className="ghost" onClick={() => wallet.connect().catch((e) => alert(e.message))}>
+            {wallet.account ? short(wallet.account) : "Connect wallet"}
+          </button>
+        </nav>
       </header>
       {err && <p className="notice bad">{err}</p>}
       {ctx && isZero(ctx.cfg.escrow) && (
         <p className="notice">No contracts configured yet. Run <code>scripts/deploy.sh</code> to fill in <code>config.json</code>.</p>
       )}
-      {ctx && (route.page === "job" ? <JobPage key={route.id.toString()} ctx={ctx} id={route.id} wallet={wallet} /> : <Home ctx={ctx} wallet={wallet} />)}
+      {ctx && route.page === "job" && <JobPage key={route.id.toString()} ctx={ctx} id={route.id} wallet={wallet} />}
+      {ctx && route.page === "judge" && <Judge ctx={ctx} />}
+      {ctx && route.page === "home" && <Home ctx={ctx} wallet={wallet} />}
       {ctx && <Health ctx={ctx} />}
     </div>
   );
@@ -514,12 +522,42 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
         <button className="ghost" disabled={!!busy} onClick={() => run("Refund", "refundDisputed", [job.id])}>Give up and refund client</button>
       )}
 
+      {(job.status === "Funded" || job.status === "Submitted" || job.status === "Approved") && (
+        <Fallback ctx={ctx} job={job} busy={!!busy} onRun={() => run("Fallback", "fallbackSettle", [job.id])} />
+      )}
+
       {(job.status === "Released" || job.status === "Refunded" || job.status === "Cancelled") && <p>This job is settled. Nothing else to do.</p>}
       {!isClient && !isFreelancer && wallet.account && job.status !== "Released" && job.status !== "Refunded" && (
         <p className="muted">This wallet is not a party to the job.</p>
       )}
       {msg && <p className="msg">{msg}</p>}
     </div>
+  );
+}
+
+/** Safety net: if Reactive were down for `fallbackDelay` past the deadline, anyone may settle by hand. */
+function Fallback({ ctx, job, busy, onRun }: { ctx: Ctx; job: Job; busy: boolean; onRun: () => void }) {
+  const [delay, setDelay] = useState<bigint>();
+  const now = useNow();
+  useEffect(() => {
+    ctx.dest.readContract({ address: ctx.cfg.escrow, abi: escrowAbi, functionName: "fallbackDelay" }).then((v) => setDelay(v as bigint)).catch(() => undefined);
+  }, [ctx]);
+  if (delay === undefined) return null;
+  const base = job.status === "Funded" ? job.deliverDeadline : job.reviewDeadline;
+  const at = Number(base + delay);
+  const open = now >= at;
+  const outcome = job.status === "Funded" ? "refund the client" : "pay the freelancer";
+  return (
+    <details className="fallback" open={open}>
+      <summary>If Reactive is down</summary>
+      <p className="muted">
+        Reactive settles this job on its own. Only if no callback arrives {humanSeconds(Number(delay))} after the deadline can anyone
+        apply the same rule by hand, which would {outcome}.
+      </p>
+      <button className="ghost" disabled={busy || !open} onClick={onRun}>
+        {open ? `Settle by hand: ${outcome}` : `Available ${new Date(at * 1000).toLocaleString()}`}
+      </button>
+    </details>
   );
 }
 

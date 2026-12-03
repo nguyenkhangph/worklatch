@@ -257,3 +257,32 @@ body { background: transparent; }
   backdrop-filter: blur(14px) saturate(1.1);
 }
 .share input { background: #ffffffd9; }
+
+/* ---- nav, judge page, fallback ---- */
+.topnav { display: flex; align-items: center; gap: 18px; }
+.topnav a { font-weight: 600; text-decoration: none; color: var(--ink-soft); }
+.topnav a:hover, .topnav a.on { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.judge h1 { font: 800 clamp(30px, 4vw, 44px)/1.05 var(--display); margin: 0 0 12px; }
+.judge .panel + .panel { margin-top: 20px; }
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+table.runs { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.runs th { text-align: left; font-weight: 600; color: var(--ink-soft); padding: 8px 10px; border-bottom: 1px solid #12302b26; white-space: nowrap; }
+table.runs td { padding: 10px; border-bottom: 1px solid #12302b14; vertical-align: top; }
+table.runs td small { display: block; margin-top: 4px; }
+table.runs tr:last-child td { border-bottom: 0; }
+.pointers { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.pointers li + li { margin-top: 6px; }
+.small { font-size: 13px; }
+details.fallback { margin-top: 18px; border-top: 1px dashed #12302b33; padding-top: 12px; }
+details.fallback summary { cursor: pointer; font-weight: 600; color: var(--ink-soft); }
+details.fallback button { margin-top: 8px; }
+@media (max-width: 640px) { .topnav { gap: 10px; } .topnav a { font-size: 14px; } }
+.topnav a { white-space: nowrap; }
+.judge .facts dd code { word-break: break-all; }
+table.runs td:first-child { min-width: 180px; }
+table.runs td code { white-space: nowrap; }
+@media (max-width: 640px) {
+  .top .brand { font-size: 18px; }
+  .topnav button.ghost { padding: 8px 12px; font-size: 14px; }
+}
+.top { gap: 12px; }
