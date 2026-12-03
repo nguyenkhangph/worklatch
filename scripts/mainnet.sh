@@ -12,14 +12,18 @@ set -a; source "$ENV_FILE"; set +a
 mkdir -p proof
 exec > >(tee -a proof/mainnet-run.log) 2>&1
 say() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
-A=$(cast wallet address --private-key "$PRIVATE_KEY")
-B=$(cast wallet address --private-key "$CLIENT_PRIVATE_KEY")
+for k in PRIVATE_KEY CLIENT_PRIVATE_KEY; do
+  [[ "${!k}" =~ ^(0x)?[0-9a-fA-F]{64}$ ]] || { echo "$k in $ENV_FILE is not a private key. Copy it from .env:"; echo "  sed -i \"s|^$k=.*|\$(grep ^$k= .env)|\" $ENV_FILE"; exit 1; }
+done
+A=$(cast wallet address --private-key "$PRIVATE_KEY") || exit 1
+B=$(cast wallet address --private-key "$CLIENT_PRIVATE_KEY") || exit 1
 [ "$(cast chain-id --rpc-url "$DEST_RPC")" = 8453 ] || { echo "DEST_RPC is not Base mainnet"; exit 1; }
 [ "$(cast chain-id --rpc-url "$LASNA_RPC")" = 1597 ] || { echo "LASNA_RPC is not Reactive mainnet"; exit 1; }
 
 say "1/5 Balances"
 A_ETH=$(cast balance "$A" --rpc-url "$DEST_RPC"); A_RE=$(cast balance "$A" --rpc-url "$LASNA_RPC")
 B_ETH=$(cast balance "$B" --rpc-url "$DEST_RPC"); B_USDC=$(cast call "$USDC" "balanceOf(address)(uint256)" "$B" --rpc-url "$DEST_RPC" | awk '{print $1}')
+for v in "$A_ETH" "$A_RE" "$B_ETH" "$B_USDC"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "Could not read balances (RPC down?)"; exit 1; }; done
 echo "A freelancer/deployer $A: Base $(cast from-wei "$A_ETH") ETH, Reactive $(cast from-wei "$A_RE") REACT"
 echo "B client              $B: Base $(cast from-wei "$B_ETH") ETH, $(echo "scale=2; $B_USDC/1000000" | bc) USDC"
 NEED=0
