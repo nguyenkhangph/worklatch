@@ -33,7 +33,7 @@ getlogs() {
   local t0; t0=$(cast keccak "$4")
   cast rpc --rpc-url "$1" eth_getLogs \
     "{\"address\":\"$2\",\"fromBlock\":\"$(printf '0x%x' "$3")\",\"toBlock\":\"latest\",\"topics\":[\"$t0\",\"$5\"]}" 2>/dev/null \
-    | jq -c 'if type=="array" then . else [] end'
+    | jq -c 'if type=="array" then . else [] end' || echo '[]'   # rate-limited RPC: retry on the next poll
 }
 
 LASNA_FROM=$(cast block-number --rpc-url "$LASNA_RPC")

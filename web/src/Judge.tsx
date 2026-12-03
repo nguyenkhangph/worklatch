@@ -8,7 +8,7 @@ type Run = {
   origin?: string;
   react?: string;
   callback?: string;
-  extra?: { label: string; tx: string }[];
+  extra?: { label: string; tx: string; r?: boolean }[]; // r: tx on the Reactive chain
   latency?: string;
 };
 type Runs = { updated: string; runs: Run[] };
@@ -118,7 +118,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
                       <td>
                         {tx(d, r.callback)}
                         {r.extra?.map((x) => (
-                          <small key={x.tx}>{x.label} {tx(d, x.tx)}</small>
+                          <small key={x.tx}>{x.label} {tx(x.r ? ctx.rChainId : d, x.tx)}</small>
                         ))}
                       </td>
                       <td>{r.latency ?? "–"}</td>

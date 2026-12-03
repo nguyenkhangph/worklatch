@@ -1,0 +1,52 @@
+{
+ "updated": "2026-12-04, v3 contracts (Base + Reactive mainnet), 1 USDC per job",
+ "runs": [
+  {
+   "branch": "approve",
+   "job": 1,
+   "what": "client approves; paid in USDC in the next second",
+   "origin": "0xb5388d401e7586c65950354dd0c17cf1c56586c035fc2e09d107fb68d8821a50",
+   "react": "0xee9202074f4f57b8ef3faaa9774259e58619fd69804067123beaf4fa811399d7",
+   "callback": "0xfa9071a4358011f8ba308dc26e355c47e01b53cbdbbc1d3b526ac3068e3c906a",
+   "latency": "1 s after approve"
+  },
+  {
+   "branch": "silent",
+   "job": 2,
+   "what": "client says nothing; Cron pays after the review window",
+   "origin": "0xe0c8837e46de3be882ce56e15e0ad9d4cd98bff21db8a7bdaa34295eba99ff42",
+   "react": "0x31c5189de3e1956038409e566b6dd3d3f3400243a92188ba49621a4fad0f3168",
+   "callback": "0xdb92177956fc01b693aafb2f8401906987ce25cfa6db1c01233be91f0cf752c8",
+   "latency": "62 s after submit (60 s window + 2 s)"
+  },
+  {
+   "branch": "refund",
+   "job": 3,
+   "what": "no delivery; Cron refunds the client in USDC",
+   "origin": "0x761fb450fe1bcb2db0ed311a75d5ca8ae8982f498ca65b7c2d50992bf7b0e114",
+   "react": "0x42bbfe71e64ee697bbb67dfb3f15430ad6e7d3254735b3a840563e8db32329f0",
+   "callback": "0xd041b2508b99bcfcf57661be026bd9bad0e3a2a2c4b5456f8fd27b556887d5f3",
+   "latency": "61 s after fund (60 s window + 1 s)"
+  },
+  {
+   "branch": "revision",
+   "job": 4,
+   "what": "client asks for changes, freelancer resubmits, client silent",
+   "origin": "0x41d8d51c1f4ef7793688c96e0d15468e4b975e9a74f78d4b24a6dd49c5463dbf",
+   "react": "0x782d3288aedbb7119cc7531b10ac985044628875c4f0f18315b1888adb78e89d",
+   "callback": "0x0b50c629913c12e89ec563ea29ba0bc7f2ab598d72fe0389c07221d2b3d05e32",
+   "extra": [
+    { "label": "requestRevision:", "tx": "0x6e73c053f33754c526688c53b305a2b2e57959b26a09414e45f4e36e561f7073" },
+    { "label": "re-armed on Reactive:", "tx": "0xb97f340c49e9bc3149533ebf73ee7337e441799043dd7849e1a6061172972ff2", "r": true }
+   ],
+   "latency": "63 s after resubmit (60 s window + 3 s)"
+  },
+  {
+   "branch": "dispute",
+   "job": 5,
+   "what": "client disputes; nothing auto-paid, 1 USDC stays locked",
+   "origin": "0x1b4cfef70c63d9ff98d1857c67df8975d14943c9c3f4b5c805879f20d4479063",
+   "latency": "status read live below"
+  }
+ ]
+}

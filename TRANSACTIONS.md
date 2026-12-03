@@ -1,8 +1,35 @@
 # Transactions
 
-Every WorkLatch job run on testnet, with the transaction on each chain and the timing measured from block timestamps. There are two pairs of contracts: **v2** (current, adds revisions and agreed splits) and **v1** (the first deployment, kept as history). Both pairs are source-verified with an exact match.
+Every WorkLatch job, with the transaction on each chain and the timing measured from block timestamps. Three deployments: **v3 on mainnet** (Base + Reactive mainnet, jobs paid in USDC), **v2 on testnet** (Sepolia + Lasna, every branch including revisions and agreed splits) and **v1** (the first testnet deployment, kept as history). All are source-verified with an exact match.
 
-## v2 contracts (current)
+## v3 on mainnet: Base + Reactive mainnet, paid in USDC
+
+Escrow on Base (8453) and reactive contract on Reactive mainnet (1597), both at `0xC29c0D174f97af9978Dc2A5B6806E4976AE39F61`, source-verified on Sourcify. Every job is 1 USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`). Timings from block timestamps (Base: 200 ms blocks).
+
+| Job | Branch | Step | Chain | Tx |
+|---|---|---|---|---|
+| 1 | approve | fund | Base | [`0xd2e65a1f5ccecbbc0606177f4f37f64fdf30d553af1159056f7f0ed2d9dfe807`](https://basescan.org/tx/0xd2e65a1f5ccecbbc0606177f4f37f64fdf30d553af1159056f7f0ed2d9dfe807) |
+| 1 | | approve (origin) | Base | [`0xb5388d401e7586c65950354dd0c17cf1c56586c035fc2e09d107fb68d8821a50`](https://basescan.org/tx/0xb5388d401e7586c65950354dd0c17cf1c56586c035fc2e09d107fb68d8821a50) |
+| 1 | | react() + callback request | Reactive | [`0xee9202074f4f57b8ef3faaa9774259e58619fd69804067123beaf4fa811399d7`](https://reactscan.net/tx/0xee9202074f4f57b8ef3faaa9774259e58619fd69804067123beaf4fa811399d7) |
+| 1 | | release() callback, 1 s after approve | Base | [`0xfa9071a4358011f8ba308dc26e355c47e01b53cbdbbc1d3b526ac3068e3c906a`](https://basescan.org/tx/0xfa9071a4358011f8ba308dc26e355c47e01b53cbdbbc1d3b526ac3068e3c906a) |
+| 2 | silent | submit (origin) | Base | [`0xe0c8837e46de3be882ce56e15e0ad9d4cd98bff21db8a7bdaa34295eba99ff42`](https://basescan.org/tx/0xe0c8837e46de3be882ce56e15e0ad9d4cd98bff21db8a7bdaa34295eba99ff42) |
+| 2 | | Cron tick react() | Reactive | [`0x31c5189de3e1956038409e566b6dd3d3f3400243a92188ba49621a4fad0f3168`](https://reactscan.net/tx/0x31c5189de3e1956038409e566b6dd3d3f3400243a92188ba49621a4fad0f3168) |
+| 2 | | release() callback, 62 s after submit | Base | [`0xdb92177956fc01b693aafb2f8401906987ce25cfa6db1c01233be91f0cf752c8`](https://basescan.org/tx/0xdb92177956fc01b693aafb2f8401906987ce25cfa6db1c01233be91f0cf752c8) |
+| 3 | refund | fund (origin) | Base | [`0x761fb450fe1bcb2db0ed311a75d5ca8ae8982f498ca65b7c2d50992bf7b0e114`](https://basescan.org/tx/0x761fb450fe1bcb2db0ed311a75d5ca8ae8982f498ca65b7c2d50992bf7b0e114) |
+| 3 | | Cron tick react() | Reactive | [`0x42bbfe71e64ee697bbb67dfb3f15430ad6e7d3254735b3a840563e8db32329f0`](https://reactscan.net/tx/0x42bbfe71e64ee697bbb67dfb3f15430ad6e7d3254735b3a840563e8db32329f0) |
+| 3 | | refund() callback, 61 s after fund | Base | [`0xd041b2508b99bcfcf57661be026bd9bad0e3a2a2c4b5456f8fd27b556887d5f3`](https://basescan.org/tx/0xd041b2508b99bcfcf57661be026bd9bad0e3a2a2c4b5456f8fd27b556887d5f3) |
+| 4 | revision | submit | Base | [`0xa4a2694ee5e1f7da90b1654d2cc94826e6d3f28b9939b892a0b4ee860bb38364`](https://basescan.org/tx/0xa4a2694ee5e1f7da90b1654d2cc94826e6d3f28b9939b892a0b4ee860bb38364) |
+| 4 | | requestRevision | Base | [`0x6e73c053f33754c526688c53b305a2b2e57959b26a09414e45f4e36e561f7073`](https://basescan.org/tx/0x6e73c053f33754c526688c53b305a2b2e57959b26a09414e45f4e36e561f7073) |
+| 4 | | refund timer re-armed | Reactive | [`0xb97f340c49e9bc3149533ebf73ee7337e441799043dd7849e1a6061172972ff2`](https://reactscan.net/tx/0xb97f340c49e9bc3149533ebf73ee7337e441799043dd7849e1a6061172972ff2) |
+| 4 | | resubmit (origin) | Base | [`0x41d8d51c1f4ef7793688c96e0d15468e4b975e9a74f78d4b24a6dd49c5463dbf`](https://basescan.org/tx/0x41d8d51c1f4ef7793688c96e0d15468e4b975e9a74f78d4b24a6dd49c5463dbf) |
+| 4 | | Cron tick react() | Reactive | [`0x782d3288aedbb7119cc7531b10ac985044628875c4f0f18315b1888adb78e89d`](https://reactscan.net/tx/0x782d3288aedbb7119cc7531b10ac985044628875c4f0f18315b1888adb78e89d) |
+| 4 | | release() callback, 63 s after resubmit | Base | [`0x0b50c629913c12e89ec563ea29ba0bc7f2ab598d72fe0389c07221d2b3d05e32`](https://basescan.org/tx/0x0b50c629913c12e89ec563ea29ba0bc7f2ab598d72fe0389c07221d2b3d05e32) |
+| 5 | dispute | dispute | Base | [`0x1b4cfef70c63d9ff98d1857c67df8975d14943c9c3f4b5c805879f20d4479063`](https://basescan.org/tx/0x1b4cfef70c63d9ff98d1857c67df8975d14943c9c3f4b5c805879f20d4479063) |
+| 5 | | Reactive stops watching | Reactive | `Unwatched` in block 11297197 |
+
+Reactive reserve used for the whole run: 0.51 REACT. Job #5 stays Disputed with 1 USDC locked, which is the point of the branch: no `JobReleased` after the review window.
+
+## v2 contracts (testnet)
 
 | Contract | Chain | Address |
 |---|---|---|

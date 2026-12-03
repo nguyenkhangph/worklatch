@@ -4,7 +4,7 @@
 
 **Freelancer sends one link. Client funds once. If nobody objects, the money arrives by itself when the review window closes. Miss the deadline and the client is refunded. No bot, no platform, no claim button.**
 
-Reactive Omni Buildathon, track **Set It and Forget It**. Live on **Ethereum Sepolia + Reactive Lasna**.
+Reactive Omni Buildathon, track **Set It and Forget It**. Live on **Ethereum Sepolia + Reactive Lasna** (v2, every branch) and on **Base + Reactive mainnet with real USDC** (v3).
 
 ![WorkLatch landing page](docs/landing.png)
 
@@ -24,7 +24,7 @@ Upwork and Fiverr have the same "silent client = paid" rule, but the platform ex
 
 One-screen summary with live status of every job: **[worklatch.xyz/#/judge](https://worklatch.xyz/#/judge)**. Every transaction with explorer links and measured timing: [TRANSACTIONS.md](TRANSACTIONS.md).
 
-**Deployed contracts (v2, current)**
+**Deployed contracts on testnet (v2)**
 
 | Contract | Chain | Address |
 |---|---|---|
@@ -46,6 +46,25 @@ Both are source-verified (exact match) on Sourcify. v2 adds revisions and agreed
 
 Each `react()` transaction is confirmed by `rnk_getCallBackLogs` at its Lasna block (one `Callback` log to chain `0xaa36a7`, recipient the escrow, gas limit 1 000 000). Run it yourself: `./scripts/proof.sh <jobId>`.
 
+**On mainnet, with real USDC (v3)**: [worklatch.xyz/?net=mainnet#/judge](https://worklatch.xyz/?net=mainnet#/judge)
+
+| Contract | Chain | Address |
+|---|---|---|
+| `WorkLatchEscrow` v3 | Base (8453) | [`0xC29c0D174f97af9978Dc2A5B6806E4976AE39F61`](https://basescan.org/address/0xC29c0D174f97af9978Dc2A5B6806E4976AE39F61) |
+| `WorkLatchReactive` | Reactive mainnet (1597) | [`0xC29c0D174f97af9978Dc2A5B6806E4976AE39F61`](https://reactscan.net/address/0xC29c0D174f97af9978Dc2A5B6806E4976AE39F61) |
+
+Same address on both chains because the same fresh deployer used nonce 0 on each. Both are source-verified (exact match) on Sourcify. Every job is 1 USDC (Circle, `0x833589fC…02913`):
+
+| Job | Branch | Origin tx (Base) | `react()` tx (Reactive) | Callback tx (Base) | Timing |
+|---|---|---|---|---|---|
+| [#1](https://worklatch.xyz/?net=mainnet#/job/1) | client approves | approve [`0xb5388d40…821a50`](https://basescan.org/tx/0xb5388d401e7586c65950354dd0c17cf1c56586c035fc2e09d107fb68d8821a50) | [`0xee920207…1399d7`](https://reactscan.net/tx/0xee9202074f4f57b8ef3faaa9774259e58619fd69804067123beaf4fa811399d7) | `release()` [`0xfa9071a4…3c906a`](https://basescan.org/tx/0xfa9071a4358011f8ba308dc26e355c47e01b53cbdbbc1d3b526ac3068e3c906a) | 1 s |
+| [#2](https://worklatch.xyz/?net=mainnet#/job/2) | client silent, paid | submit [`0xe0c8837e…99ff42`](https://basescan.org/tx/0xe0c8837e46de3be882ce56e15e0ad9d4cd98bff21db8a7bdaa34295eba99ff42) | Cron tick [`0x31c5189d…0f3168`](https://reactscan.net/tx/0x31c5189de3e1956038409e566b6dd3d3f3400243a92188ba49621a4fad0f3168) | `release()` [`0xdb921779…f752c8`](https://basescan.org/tx/0xdb92177956fc01b693aafb2f8401906987ce25cfa6db1c01233be91f0cf752c8) | 62 s after submit (60 s window) |
+| [#3](https://worklatch.xyz/?net=mainnet#/job/3) | missed deadline, refunded | fund [`0x761fb450…b0e114`](https://basescan.org/tx/0x761fb450fe1bcb2db0ed311a75d5ca8ae8982f498ca65b7c2d50992bf7b0e114) | Cron tick [`0x42bbfe71…2329f0`](https://reactscan.net/tx/0x42bbfe71e64ee697bbb67dfb3f15430ad6e7d3254735b3a840563e8db32329f0) | `refund()` [`0xd041b250…87d5f3`](https://basescan.org/tx/0xd041b2508b99bcfcf57661be026bd9bad0e3a2a2c4b5456f8fd27b556887d5f3) | 61 s after fund (60 s window) |
+| [#4](https://worklatch.xyz/?net=mainnet#/job/4) | revision, then silent | resubmit [`0x41d8d51c…463dbf`](https://basescan.org/tx/0x41d8d51c1f4ef7793688c96e0d15468e4b975e9a74f78d4b24a6dd49c5463dbf) (revision [`0x6e73c053…1f7073`](https://basescan.org/tx/0x6e73c053f33754c526688c53b305a2b2e57959b26a09414e45f4e36e561f7073), re-armed [`0xb97f340c…972ff2`](https://reactscan.net/tx/0xb97f340c49e9bc3149533ebf73ee7337e441799043dd7849e1a6061172972ff2)) | Cron tick [`0x782d3288…78e89d`](https://reactscan.net/tx/0x782d3288aedbb7119cc7531b10ac985044628875c4f0f18315b1888adb78e89d) | `release()` [`0x0b50c629…d05e32`](https://basescan.org/tx/0x0b50c629913c12e89ec563ea29ba0bc7f2ab598d72fe0389c07221d2b3d05e32) | 63 s after resubmit (60 s window) |
+| [#5](https://worklatch.xyz/?net=mainnet#/job/5) | dispute | dispute [`0x1b4cfef7…479063`](https://basescan.org/tx/0x1b4cfef70c63d9ff98d1857c67df8975d14943c9c3f4b5c805879f20d4479063) | none: Reactive stopped watching | nothing paid, 1 USDC locked until the parties agree | – |
+
+The whole mainnet run cost 0.51 REACT of the reactive contract's reserve (about one US cent) and a few cents of Base gas. Base settles a block every 200 ms, so a Cron-driven payout lands within about 3 s of its deadline.
+
 **What went wrong on v2, and what it taught us.** During the v2 run the reactive contract ran out of lREACT twice. On Lasna every `react()` costs 0.01 to 0.02 lREACT and Cron10 ticks about every 11 s while any job is pending, so a busy demo burns about 0.05 lREACT per minute; 0.4 lREACT lasted 8 minutes. While in debt the contract processes nothing, and the events it missed are not replayed. Consequences, all visible on-chain: job #10 was refunded only after we topped up (rerun cleanly as jobs #11 and #12 once the reserve was funded); jobs #4 and #9 had settled while Reactive was paused, so it kept asking to settle them until `MAX_ATTEMPTS` (the escrow ignored every one, `CallbackIgnored`, and Reactive emitted `GaveUp`); jobs #5, #6 and #7 were funded while it was paused and are settled with `fallbackSettle()` one day after their deadlines, the safety net working for real. Fixes we would ship next: subscribe to `CallbackIgnored` and unwatch terminal jobs at once, and use Cron100 outside demos (10× cheaper, about 2 minutes of extra latency).
 
 **Demo video:** https://youtu.be/cLb3QLiSz_Y · **Web app:** https://worklatch.xyz (try [job #8](https://worklatch.xyz/#/job/8), the revision run)
@@ -61,7 +80,7 @@ The contracts in this repo are v3 (the v2 deployment above is commit [`6b7f525`]
 - A payout the token refuses (a USDC-blacklisted address, say) is credited to `owedToken` instead of reverting, so a Reactive callback can never get stuck on one recipient; the recipient pulls it later with `withdrawToken()`.
 - Tokens that return nothing from `transfer` (USDT-style) work too.
 
-`scripts/mainnet.sh` deploys v3 on **Base mainnet + Reactive mainnet** (callback proxy `0xCc780DdE…4a068`, Base USDC `0x833589fC…02913`) and runs every branch with 1 USDC per job. The web app has a network switch (`?net=mainnet`) that appears once those contracts are live.
+`scripts/mainnet.sh` deploys v3 on **Base mainnet + Reactive mainnet** (callback proxy `0xCc780DdE…4a068`, Base USDC `0x833589fC…02913`) and runs every branch with 1 USDC per job; the runs are in the table above. The web app has a network switch (Testnet / Mainnet · USDC); on mainnet the create form prices jobs in USDC and the client's wallet approves, then funds.
 
 ## How it works
 
@@ -174,7 +193,7 @@ Reactive library: `contracts/lib/reactive-lib-omni`, vendored from [Reactive-Net
 - One currency per job: ETH or one ERC-20 such as USDC (fee-on-transfer tokens are refused). One milestone per job.
 - The live testnet demo caps both windows at 5 minutes in the web form. While any job is pending the reactive contract listens to Cron10, and each tick is billed (about 0.05 lREACT per minute on Lasna), so a job left open for days would drain the demo budget. A production deployment would use Cron100 or Cron1000 and a funded reserve.
 - If Reactive is down or out of funds, `fallbackSettle()` lets anyone apply the same rule by hand one day after the deadline (button on the job page). Jobs #5 to #7 on v2 use it.
-- Testnet only, not audited.
+- Not audited. v3 runs on mainnet with 1 USDC jobs; keep amounts small.
 
 ## License
 
