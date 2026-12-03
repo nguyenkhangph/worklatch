@@ -44,7 +44,7 @@ The `react()` transaction is confirmed by `rnk_getCallBackLogs` at its Lasna blo
 | Missed deadline, client refunded | _fund tx_ | _Cron tick react tx_ | _JobRefunded tx_ |
 | Dispute blocks pay | _dispute tx_ | _react tx (stops watching)_ | none, by design |
 
-**Demo video:** https://youtu.be/1edxJK3NcdM · **Web app:** https://worklatch-snowy.vercel.app (try [job #1](https://worklatch-snowy.vercel.app/#/job/1))
+**Demo video:** https://youtu.be/1edxJK3NcdM · **Web app:** https://worklatch.xyz (try [job #1](https://worklatch.xyz/#/job/1))
 
 Every job page in the web app shows the same chain for that job, live: the Sepolia transaction for each step, the Lasna `react()` transaction that handled it, the callback transaction, and the `rnk_getCallBackLogs` check.
 
