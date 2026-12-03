@@ -1,0 +1,101 @@
+{
+ "total": 138.0,
+ "scenes": [
+  {
+   "id": "problem",
+   "from": 0.0,
+   "to": 9.5,
+   "voiceAt": 0.5,
+   "voiceLen": 8.26,
+   "text": "Freelancers finish the work, then chase the payment. Platforms hold the money, and most crypto escrows still need someone to click release."
+  },
+  {
+   "id": "flow",
+   "from": 9.5,
+   "to": 22.0,
+   "voiceAt": 9.9,
+   "voiceLen": 10.92,
+   "text": "With WorkLatch, the freelancer creates a job and sends one link. The client funds it once. The freelancer submits a hash of the file, so both sides can prove what was delivered."
+  },
+  {
+   "id": "approve",
+   "from": 22.0,
+   "to": 30.5,
+   "voiceAt": 22.4,
+   "voiceLen": 5.85,
+   "text": "If the client approves, Reactive sees the event on Sepolia and pays the freelancer in seconds."
+  },
+  {
+   "id": "silent",
+   "from": 30.5,
+   "to": 39.5,
+   "voiceAt": 30.9,
+   "voiceLen": 7.7,
+   "text": "If the client stays silent, nothing happens on chain. Reactive's Cron heartbeat notices the deadline, and pays out anyway."
+  },
+  {
+   "id": "dispute",
+   "from": 39.5,
+   "to": 48.5,
+   "voiceAt": 39.9,
+   "voiceLen": 7.42,
+   "text": "A dispute inside the review window blocks the payment. There is no arbiter, so the funds stay locked until one side gives in."
+  },
+  {
+   "id": "refund",
+   "from": 48.5,
+   "to": 56.5,
+   "voiceAt": 48.9,
+   "voiceLen": 4.29,
+   "text": "And if the work never arrives, the client gets the money back. Automatically."
+  },
+  {
+   "id": "arch",
+   "from": 56.5,
+   "to": 73.5,
+   "voiceAt": 57.0,
+   "voiceLen": 15.55,
+   "text": "Under the hood, there are two contracts. The escrow lives on Sepolia. The reactive contract on Lasna mirrors every funded job, listens to the Cron heartbeat only while a job is pending, and sends release or refund back through the callback proxy."
+  },
+  {
+   "id": "code",
+   "from": 73.5,
+   "to": 88.5,
+   "voiceAt": 73.9,
+   "voiceLen": 13.63,
+   "text": "The escrow never trusts the automation blindly. Every callback checks the proxy, the sender, the clock and the job, so an early or duplicate callback does nothing. And callback fees can never touch a client's escrow."
+  },
+  {
+   "id": "proof",
+   "from": 88.5,
+   "to": 108.5,
+   "voiceAt": 89.0,
+   "voiceLen": 14.57,
+   "text": "Here it is, running live. Job one was funded and delivered, then the client went quiet. On Lasna, a Cron tick ran react and requested one callback. Reactscan shows it confirmed on Sepolia, where the escrow paid the freelancer."
+  },
+  {
+   "id": "gas",
+   "from": 108.5,
+   "to": 124.5,
+   "voiceAt": 108.9,
+   "voiceLen": 14.55,
+   "text": "Our first deployment taught us something. Every callback arrived, but release ran out of gas: the proxy forwarded only fifty seven thousand. We raised the limit, added a test that reproduces it, and the next run paid on the first try."
+  },
+  {
+   "id": "tests",
+   "from": 124.5,
+   "to": 131.5,
+   "voiceAt": 124.9,
+   "voiceLen": 5.46,
+   "text": "Thirty one tests cover every branch, forged callbacks, retries and gas isolation."
+  },
+  {
+   "id": "outro",
+   "from": 131.5,
+   "to": 138.0,
+   "voiceAt": 132.0,
+   "voiceLen": 3.01,
+   "text": "WorkLatch. Send one link, and get paid without asking."
+  }
+ ]
+}

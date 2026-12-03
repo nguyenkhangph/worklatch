@@ -1,0 +1,1 @@
+Your client went quiet. You still got paid. WorkLatch is an escrow that pays itself: the client funds one link, and when the review window closes Reactive Network opens the latch and pays the freelancer, or refunds the client if the work never came. Live on Ethereum Sepolia + Reactive Lasna.

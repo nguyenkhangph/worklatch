@@ -1,0 +1,14 @@
+.env
+node_modules/
+web/dist/
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/31337/
+*.tsbuildinfo
+contracts/broadcast/
+brag-output/work/frames/
+brag-output/work/dframes/
+brag-output/work/*.png
+brag-output/work/*.wav
+brag-output/work/*.mp4
+brag-output/*.mp4

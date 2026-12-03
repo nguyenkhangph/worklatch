@@ -1,0 +1,7 @@
+{
+  "destChainId": 11155111,
+  "destRpc": "https://ethereum-sepolia-rpc.publicnode.com",
+  "escrow": "0xff94A5F9CF0b0B0b77b62B625b1D243A5D29e667",
+  "lasnaRpc": "https://lasna-rpc.rnk.dev/",
+  "reactive": "0x1959FD38Ff664169D204179fAA41F974BD546814"
+}

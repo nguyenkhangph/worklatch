@@ -1,0 +1,47 @@
+html, body { margin: 0; background: #0b1f1b; overflow: hidden; }
+.stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0b1f1b; }
+.paper { position: absolute; inset: 0; background: var(--paper); z-index: 0; }
+.paper .bg { position: absolute; }
+.scene { position: absolute; inset: 0; box-sizing: border-box; }
+
+/* 1 hook */
+.hook { flex-direction: column; justify-content: center; padding: 0 200px; gap: 18px; }
+.hook-a, .hook-b { font: 800 128px/1.02 var(--display); letter-spacing: -0.04em; }
+.hook-a { color: var(--ink-soft); }
+.hook-b { color: var(--ink); }
+
+/* 2 reveal: the real latch, full bleed */
+.reveal { background: #0b1f1b; }
+.reveal .latch3d { position: absolute; inset: 0; margin: 0; }
+.reveal .latch3d-stage { height: 100%; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+.reveal .latch3d-stage canvas { animation: none; }
+.reveal .latch3d-cap { position: absolute; left: 0; right: 0; bottom: 70px; margin: 0; display: block; text-align: center; }
+.reveal .latch3d-cap span { display: none; }
+.reveal .latch3d-cap em { color: #eaf3ef; font: 600 44px/1.2 var(--display); letter-spacing: -0.01em; text-shadow: 0 2px 24px #0b1f1b; }
+.reveal-mark { position: absolute; top: 56px; left: 72px; display: flex; align-items: center; gap: 16px; color: #eaf3ef; font: 800 40px var(--display); }
+.reveal-mark img { width: 52px; height: 52px; }
+
+/* 3 fork */
+.fork-s, .proof-s { flex-direction: column; justify-content: center; padding: 0 170px; gap: 36px; }
+.h2 { font: 800 84px/1.05 var(--display); letter-spacing: -0.035em; color: var(--ink); }
+.fork-card { background: #f3f5f1d9; border: 1.5px solid var(--line); border-radius: 28px; padding: 40px 56px 24px; }
+.fork-card .fork { margin: 0; }
+.fork-card .nlabel { font-size: 17px; }
+.fork-card .nsub { font-size: 14px; }
+
+/* 4 proof */
+.vid-chain { margin: 0; padding: 30px 48px; background: #f3f5f1e6; border: 1.5px solid var(--line); border-radius: 28px; }
+.vid-chain li { grid-template-columns: 44px 1fr; padding: 18px 0; gap: 6px 20px; }
+.vid-chain li::before { width: 38px; height: 38px; font-size: 18px; }
+.vid-chain li:first-child { border-top: 0; }
+.vid-chain .step { font: 600 30px var(--body); }
+.vid-chain .lane { font-size: 24px; }
+.vid-chain .lane em { min-width: 260px; }
+.vid-chain code { font-size: 22px; }
+
+/* 5 outro */
+.outro { flex-direction: column; justify-content: center; align-items: center; gap: 10px; background: #0b1f1b; color: #eaf3ef; text-align: center; }
+.outro-mark img { width: 150px; height: 150px; }
+.outro-name { font: 800 150px/1 var(--display); letter-spacing: -0.045em; margin-top: 18px; }
+.outro-tag { font: 600 52px var(--display); color: #e0b24a; letter-spacing: -0.01em; }
+.outro-by { font: 500 30px var(--body); color: #9fbdb3; margin-top: 18px; }
