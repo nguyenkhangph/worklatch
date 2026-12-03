@@ -286,3 +286,9 @@ table.runs td code { white-space: nowrap; }
   .topnav button.ghost { padding: 8px 12px; font-size: 14px; }
 }
 .top { gap: 12px; }
+.revise, .split { margin-top: 14px; display: grid; gap: 8px; }
+.split h3 { margin: 6px 0 0; font-size: 16px; }
+.split .row { display: flex; gap: 8px; align-items: center; }
+.split .row input { width: 90px; }
+.split .row button { margin-top: 0; }
+.revnote { background: #b8862b14; border-radius: 10px; padding: 10px 12px; }

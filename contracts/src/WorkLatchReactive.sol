@@ -13,6 +13,7 @@ import { AbstractReactive } from "@reactive/src/base/AbstractReactive.sol";
 ///           JobFunded            -> watch: refund the client at `deliverDeadline`
 ///           DeliverableSubmitted -> watch: pay the freelancer at `reviewDeadline`
 ///           JobApproved          -> request `release` now
+///           RevisionRequested    -> watch: refund the client at the new `deliverDeadline`
 ///           JobDisputed          -> stop watching (auto-pay blocked)
 ///           JobReleased/Refunded -> settlement confirmed, stop watching
 ///
@@ -40,6 +41,7 @@ contract WorkLatchReactive is AbstractReactive {
     uint256 public constant DISPUTED_TOPIC = uint256(keccak256("JobDisputed(uint256,string)"));
     uint256 public constant RELEASED_TOPIC = uint256(keccak256("JobReleased(uint256,address,uint256,uint256,uint8)"));
     uint256 public constant REFUNDED_TOPIC = uint256(keccak256("JobRefunded(uint256,address,uint256,bool)"));
+    uint256 public constant REVISION_TOPIC = uint256(keccak256("RevisionRequested(uint256,uint8,uint64,string)"));
 
     /// @notice Gas for the whole destination tx. The callback proxy keeps ~240k of it for
     ///         itself (observed on Sepolia: 300k left only ~57k for release()), so 1M.
@@ -115,6 +117,7 @@ contract WorkLatchReactive is AbstractReactive {
         _subscribeEscrow(DISPUTED_TOPIC);
         _subscribeEscrow(RELEASED_TOPIC);
         _subscribeEscrow(REFUNDED_TOPIC);
+        _subscribeEscrow(REVISION_TOPIC);
     }
 
     // ---------------------------------------------------------------- react
@@ -137,6 +140,9 @@ contract WorkLatchReactive is AbstractReactive {
         } else if (t0 == SUBMITTED_TOPIC) {
             (uint64 reviewDeadline,) = abi.decode(log_.data, (uint64, string));
             _watch(jobId, Action.Release, reviewDeadline, log_.txHash);
+        } else if (t0 == REVISION_TOPIC) {
+            (, uint64 deliverDeadline,) = abi.decode(log_.data, (uint8, uint64, string));
+            _watch(jobId, Action.Refund, deliverDeadline, log_.txHash);
         } else if (t0 == APPROVED_TOPIC) {
             _watch(jobId, Action.Release, 0, log_.txHash);
             _request(jobId, log_.txHash);

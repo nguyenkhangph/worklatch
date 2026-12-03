@@ -311,7 +311,7 @@ function JobPage({ ctx, id, wallet }: { ctx: Ctx; id: bigint; wallet: Wallet }) 
       <section className="jobhead">
         <div className="jobhead-copy">
           <p className="muted">Job #{id.toString()}</p>
-          <span className={`pill ${pillTone(job.status)}`}>{statusLine(job)}</span>
+          <span className={`pill ${pillTone(job.status)}`}>{statusLine({ ...job, releaseReason: released ? Number(released.args.reason) : undefined })}</span>
           <h1 className="price">
             {formatEther(job.amount)} <span>{sym}</span>
           </h1>
@@ -337,7 +337,7 @@ function JobPage({ ctx, id, wallet }: { ctx: Ctx; id: bigint; wallet: Wallet }) 
             <dt>Review</dt><dd>{humanSeconds(Number(job.reviewWindow))} after submission</dd>
           </dl>
         </div>
-        <Actions ctx={ctx} job={job} wallet={wallet} isClient={isClient} isFreelancer={isFreelancer} onDone={refresh} sym={sym} />
+        <Actions ctx={ctx} job={job} wallet={wallet} isClient={isClient} isFreelancer={isFreelancer} onDone={refresh} sym={sym} revisionNote={[...events].reverse().find((e) => e.name === "RevisionRequested")?.args.note as string | undefined} />
       </section>
 
       <Proof ctx={ctx} links={links} error={trailErr} />
@@ -372,14 +372,14 @@ function pillTone(s: Job["status"]) {
   return "live";
 }
 
-function statusLine(j: Job) {
+function statusLine(j: Job & { releaseReason?: number }) {
   switch (j.status) {
     case "Open": return "Waiting for the client to fund";
     case "Funded": return "Funded, waiting for delivery";
     case "Submitted": return "Delivered, client reviewing";
     case "Approved": return "Approved, payment on its way";
     case "Disputed": return "Disputed, funds locked";
-    case "Released": return "Freelancer paid";
+    case "Released": return j.releaseReason === 4 ? "Settled by agreed split" : "Freelancer paid";
     case "Refunded": return "Client refunded";
     case "Cancelled": return "Cancelled by freelancer";
     default: return j.status;
@@ -399,7 +399,7 @@ function Clock({ job, now, watch }: { job: Job; now: number; watch?: { action: n
       ? `Review window closes in ${humanSeconds(left)}. If the client does nothing, Reactive pays the freelancer then.`
       : "Review window closed. Reactive is paying the freelancer on its next Cron tick.";
   } else if (job.status === "Approved") text = "Approved. Reactive picked up the approval and is sending the payment callback.";
-  else if (job.status === "Disputed") text = "Disputed. Automatic payment is blocked. There is no arbiter: funds stay locked until the client releases or the freelancer refunds.";
+  else if (job.status === "Disputed") text = "Disputed. Automatic payment is blocked. There is no arbiter: the funds stay locked until both sides agree on a split, or one side gives in.";
   else if (job.status === "Open") text = "Nothing is locked yet. The clock starts when the client funds the job.";
   else text = "Settled. Nothing left to watch.";
   const watching = watch && watch.action !== 0;
@@ -433,8 +433,8 @@ function Addr({ ctx, a, chain }: { ctx: Ctx; a: string; chain?: number }) {
 
 // ---------------------------------------------------------------- actions
 
-function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isFreelancer: boolean; onDone: () => void; sym: string }) {
-  const { ctx, job, wallet, isClient, isFreelancer, onDone, sym } = p;
+function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isFreelancer: boolean; onDone: () => void; sym: string; revisionNote?: string }) {
+  const { ctx, job, wallet, isClient, isFreelancer, onDone, sym, revisionNote } = p;
   const [busy, setBusy] = useState<string>();
   const [msg, setMsg] = useState<string>();
   const [link, setLink] = useState("");
@@ -442,6 +442,16 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
   const [fileName, setFileName] = useState<string>();
   const [reason, setReason] = useState("");
   const [check, setCheck] = useState<{ name: string; ok: boolean }>();
+  const [note, setNote] = useState("");
+  const [pct, setPct] = useState(50);
+  const [extra, setExtra] = useState<{ revLeft: number; splitBy?: string; splitBps: number }>();
+  useEffect(() => {
+    const read = (fn: string) => ctx.dest.readContract({ address: ctx.cfg.escrow, abi: escrowAbi, functionName: fn as never, args: [job.id] as never }).catch(() => undefined);
+    Promise.all([read("revisionsUsed"), read("splitProposer"), read("splitBps")]).then(([used, by, bps]) => {
+      if (used === undefined) return setExtra(undefined); // older escrow without v2 features
+      setExtra({ revLeft: 2 - Number(used), splitBy: by && !isZero(by as string) ? (by as string) : undefined, splitBps: Number(bps ?? 0) });
+    });
+  }, [ctx, job.id, job.status, busy]);
 
   async function run(label: string, fn: string, args: readonly unknown[], value?: bigint) {
     setBusy(label);
@@ -479,6 +489,12 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
         </>
       )}
 
+      {job.status === "Funded" && extra && extra.revLeft < 2 && (isClient || isFreelancer) && (
+        <p className="revnote">
+          {isClient ? "You asked for changes" : "The client asked for changes"} ({2 - extra.revLeft} of 2){revisionNote ? <>: <q>{revisionNote}</q>.</> : "."}{" "}
+          {isClient ? "Waiting for the freelancer to resubmit. If they miss the new deadline, you are refunded automatically." : "Resubmit before the new deadline."}
+        </p>
+      )}
       {job.status === "Funded" && isFreelancer && (
         <>
           <p>Submit a file or a link. Only its hash goes on-chain; send the file itself to your client as usual.</p>
@@ -505,21 +521,48 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
 
       {job.status === "Submitted" && isClient && (
         <>
-          <p>Do nothing and the freelancer is paid when the window closes. Approve to pay now, or dispute to stop the automatic payment.</p>
+          <p>Do nothing and the freelancer is paid when the window closes. Approve to pay now, ask for changes, or dispute to stop the automatic payment.</p>
           <div className="row">
             <button disabled={!!busy} onClick={() => run("Approve", "approve", [job.id])}>{busy === "Approve" ? "Approving…" : "Approve and pay now"}</button>
           </div>
+          {extra && extra.revLeft > 0 && (
+            <div className="revise">
+              <input placeholder="What should change? (sent with the request)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <button className="ghost" disabled={!!busy || !note.trim()} onClick={() => run("Request changes", "requestRevision", [job.id, note.trim()])}>
+                {busy === "Request changes" ? "Requesting…" : `Request changes (${extra.revLeft} left)`}
+              </button>
+              <small className="muted">The money stays in escrow. The freelancer gets a fresh {humanSeconds(Number(job.deliverWindow))} to resubmit; if they don't, you are refunded automatically.</small>
+            </div>
+          )}
           <input placeholder="What is missing? (required to dispute)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <button className="danger" disabled={!!busy || !reason.trim()} onClick={() => run("Dispute", "dispute", [job.id, reason.trim()])}>{busy === "Dispute" ? "Disputing…" : "Dispute and lock funds"}</button>
-          <small className="muted">There is no arbiter. Disputed funds stay locked until you release them or the freelancer refunds you.</small>
+          <small className="muted">There is no arbiter. Disputed funds stay locked until you and the freelancer agree on a split, or one of you gives in.</small>
         </>
       )}
 
-      {job.status === "Disputed" && isClient && (
-        <button disabled={!!busy} onClick={() => run("Release", "releaseDisputed", [job.id])}>Withdraw dispute and pay freelancer</button>
-      )}
-      {job.status === "Disputed" && isFreelancer && (
-        <button className="ghost" disabled={!!busy} onClick={() => run("Refund", "refundDisputed", [job.id])}>Give up and refund client</button>
+      {job.status === "Disputed" && (isClient || isFreelancer) && extra && (
+        <div className="split">
+          <h3>Settle without an arbiter</h3>
+          {extra.splitBy && extra.splitBy.toLowerCase() !== wallet.account?.toLowerCase() ? (
+            <>
+              <p>
+                {extra.splitBy.toLowerCase() === job.client.toLowerCase() ? "The client" : "The freelancer"} offers{" "}
+                <b>{extra.splitBps / 100}%</b> to the freelancer and <b>{100 - extra.splitBps / 100}%</b> back to the client.
+              </p>
+              <button disabled={!!busy} onClick={() => run("Accept split", "acceptSplit", [job.id, extra.splitBps])}>{busy === "Accept split" ? "Settling…" : "Accept and settle now"}</button>
+            </>
+          ) : extra.splitBy ? (
+            <p className="muted">Your offer of {extra.splitBps / 100}% to the freelancer is waiting for the other side.</p>
+          ) : null}
+          <div className="row">
+            <input type="number" min={0} max={100} step={5} value={pct} onChange={(e) => setPct(Math.max(0, Math.min(100, Number(e.target.value))))} aria-label="Freelancer share in percent" />
+            <button className="ghost" disabled={!!busy} onClick={() => run("Offer split", "proposeSplit", [job.id, Math.round(pct * 100)])}>
+              {extra.splitBy ? "Make a new offer" : "Offer"}: {pct}% to freelancer
+            </button>
+          </div>
+          {isClient && <button className="ghost" disabled={!!busy} onClick={() => run("Release", "releaseDisputed", [job.id])}>Withdraw dispute and pay freelancer in full</button>}
+          {isFreelancer && <button className="ghost" disabled={!!busy} onClick={() => run("Refund", "refundDisputed", [job.id])}>Give up and refund client in full</button>}
+        </div>
       )}
 
       {(job.status === "Funded" || job.status === "Submitted" || job.status === "Approved") && (
@@ -589,7 +632,7 @@ function Proof({ ctx, links, error }: { ctx: Ctx; links: Link[]; error?: string 
             ) : (
               <span className="lane"><em>{ctx.destChain.name}</em>{tx(d, l.origin)}</span>
             )}
-            <span className="lane"><em>Lasna react()</em>{tx(5318007, l.react)}</span>
+            {!l.noReact && <span className="lane"><em>Lasna react()</em>{tx(5318007, l.react)}</span>}
             {l.react?.name === "CallbackRequested" && (
               <span className="lane"><em>Callback</em>{tx(d, l.callback)}{l.callback && <b className={l.callback.name === "CallbackIgnored" ? "muted" : "ok"}> {l.callback.name === "CallbackIgnored" ? "ignored, too early" : l.callback.name === "JobRefunded" ? "refunded" : "paid"}</b>}</span>
             )}

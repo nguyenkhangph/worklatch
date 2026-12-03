@@ -101,11 +101,11 @@ export function Fork({ status, releaseReason }: { status: StatusName; releaseRea
       current = "dis";
       break;
     case "Released": {
-      // releaseReason: 0 approved, 1 review expired, 2 client conceded a dispute, 3 fallback
+      // releaseReason: 0 approved, 1 review expired, 2 client conceded a dispute, 3 fallback, 4 split
       go("open-fund", "fund-sub");
       reached.add("fund").add("sub");
       current = "sub";
-      const path = releaseReason === 0 ? "app" : releaseReason === 1 || releaseReason === 3 ? "sil" : releaseReason === 2 ? "dis" : undefined;
+      const path = releaseReason === 0 ? "app" : releaseReason === 1 || releaseReason === 3 ? "sil" : releaseReason === 2 || releaseReason === 4 ? "dis" : undefined;
       if (path) {
         go(`sub-${path}`);
         reached.add(path);

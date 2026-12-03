@@ -180,10 +180,11 @@ contract WorkLatchTest is Test {
         assertEq(rc.DISPUTED_TOPIC(), uint256(WorkLatchEscrow.JobDisputed.selector));
         assertEq(rc.RELEASED_TOPIC(), uint256(WorkLatchEscrow.JobReleased.selector));
         assertEq(rc.REFUNDED_TOPIC(), uint256(WorkLatchEscrow.JobRefunded.selector));
+        assertEq(rc.REVISION_TOPIC(), uint256(WorkLatchEscrow.RevisionRequested.selector));
     }
 
     function test_constructorSubscribesEscrowOnly_noCronWhileIdle() public view {
-        assertEq(sys.subCount(), 6);
+        assertEq(sys.subCount(), 7);
         assertTrue(sys.isSubscribed(DEST_CHAIN, address(escrow), rc.JOB_FUNDED_TOPIC()));
         assertTrue(sys.isSubscribed(DEST_CHAIN, address(escrow), rc.SUBMITTED_TOPIC()));
         assertFalse(rc.cronActive());
@@ -820,5 +821,181 @@ contract WorkLatchTest is Test {
         vm.prank(client);
         vm.expectRevert(WorkLatchEscrow.NotAuthorized.selector);
         escrow.refundDisputed(id);
+    }
+
+    // ------------------------------------------------------- v2: revisions
+
+    function test_revision_resetsDeadlineAndReactiveRearmsRefund() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        relay();
+
+        vm.warp(block.timestamp + 30);
+        vm.prank(client);
+        escrow.requestRevision(id, "logo needs a dark version");
+        WorkLatchEscrow.Job memory j = escrow.getJob(id);
+        assertEq(uint8(j.status), uint8(WorkLatchEscrow.Status.Funded));
+        assertEq(j.deliverDeadline, block.timestamp + DELIVER);
+        assertEq(j.workHash, bytes32(0));
+        assertEq(escrow.revisionsUsed(id), 1);
+        relay();
+        (WorkLatchReactive.Action a,, uint64 dueAt,,) = rc.watches(id);
+        assertEq(uint8(a), uint8(WorkLatchReactive.Action.Refund));
+        assertEq(dueAt, j.deliverDeadline);
+
+        // the old review deadline passing pays nothing
+        vm.warp(block.timestamp + REVIEW + 1);
+        tick();
+        assertEq(sys.cbCount(), 0);
+
+        // freelancer resubmits, client stays silent, Reactive pays
+        _submit(id);
+        relay();
+        vm.warp(block.timestamp + REVIEW);
+        uint256 before = freelancer.balance;
+        tick();
+        loop();
+        assertEq(uint8(_status(id)), uint8(WorkLatchEscrow.Status.Released));
+        assertGt(freelancer.balance, before);
+        assertFalse(rc.cronActive());
+    }
+
+    function test_revision_ignoredThenClientRefunded() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        vm.prank(client);
+        escrow.requestRevision(id, "x");
+        relay();
+        uint256 before = client.balance;
+        vm.warp(block.timestamp + DELIVER);
+        tick();
+        loop();
+        assertEq(uint8(_status(id)), uint8(WorkLatchEscrow.Status.Refunded));
+        assertEq(client.balance - before, AMOUNT);
+    }
+
+    function test_revision_limitsAndCallers() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        vm.prank(stranger);
+        vm.expectRevert(WorkLatchEscrow.NotAuthorized.selector);
+        escrow.requestRevision(id, "x");
+        vm.prank(freelancer);
+        vm.expectRevert(WorkLatchEscrow.NotAuthorized.selector);
+        escrow.requestRevision(id, "x");
+
+        for (uint256 i = 0; i < escrow.MAX_REVISIONS(); i++) {
+            vm.prank(client);
+            escrow.requestRevision(id, "again");
+            _submit(id);
+        }
+        vm.prank(client);
+        vm.expectRevert(WorkLatchEscrow.BadParams.selector);
+        escrow.requestRevision(id, "third time");
+
+        vm.warp(block.timestamp + REVIEW);
+        vm.prank(client);
+        vm.expectRevert(WorkLatchEscrow.TooLate.selector);
+        escrow.requestRevision(id, "late");
+    }
+
+    function test_revision_onlyWhileSubmitted() public {
+        uint256 id = _create();
+        _fund(id);
+        vm.prank(client);
+        vm.expectRevert(abi.encodeWithSelector(WorkLatchEscrow.BadStatus.selector, WorkLatchEscrow.Status.Funded));
+        escrow.requestRevision(id, "nothing to revise");
+    }
+
+    // ---------------------------------------------------------- v2: splits
+
+    function _disputed() internal returns (uint256 id) {
+        id = _create();
+        _fund(id);
+        _submit(id);
+        relay();
+        vm.prank(client);
+        escrow.dispute(id, "half done");
+        relay();
+    }
+
+    function test_split_settlesBothSidesWithFeeOnFreelancerPart() public {
+        uint256 id = _disputed();
+        vm.prank(freelancer);
+        escrow.proposeSplit(id, 6_000);
+        uint256 f0 = freelancer.balance;
+        uint256 c0 = client.balance;
+        vm.prank(client);
+        escrow.acceptSplit(id, 6_000);
+
+        uint256 gross = AMOUNT * 6_000 / 10_000;
+        uint256 fee = gross * 250 / 10_000;
+        assertEq(freelancer.balance - f0, gross - fee);
+        assertEq(client.balance - c0, AMOUNT - gross);
+        assertEq(feeTo.balance, fee);
+        assertEq(escrow.totalLocked(), 0);
+        assertEq(uint8(_status(id)), uint8(WorkLatchEscrow.Status.Released));
+        relay(); // JobReleased reaches Reactive: nothing pending, no callbacks
+        assertEq(sys.cbCount(), 0);
+        assertFalse(rc.cronActive());
+    }
+
+    function test_split_counterOfferReplacesAndMustMatch() public {
+        uint256 id = _disputed();
+        vm.prank(client);
+        escrow.proposeSplit(id, 2_000);
+        vm.prank(freelancer);
+        escrow.proposeSplit(id, 5_000); // counter-offer
+        vm.prank(freelancer);
+        vm.expectRevert(WorkLatchEscrow.BadParams.selector);
+        escrow.acceptSplit(id, 5_000); // cannot accept own offer
+        vm.prank(client);
+        vm.expectRevert(WorkLatchEscrow.BadParams.selector);
+        escrow.acceptSplit(id, 2_000); // stale amount
+        vm.prank(client);
+        escrow.acceptSplit(id, 5_000);
+        assertEq(escrow.splitProposer(id), address(0));
+    }
+
+    function test_split_guards() public {
+        uint256 id = _create();
+        _fund(id);
+        _submit(id);
+        vm.prank(client);
+        vm.expectRevert(abi.encodeWithSelector(WorkLatchEscrow.BadStatus.selector, WorkLatchEscrow.Status.Submitted));
+        escrow.proposeSplit(id, 5_000);
+        vm.prank(client);
+        escrow.dispute(id, "x");
+        vm.prank(stranger);
+        vm.expectRevert(WorkLatchEscrow.NotAuthorized.selector);
+        escrow.proposeSplit(id, 5_000);
+        vm.prank(client);
+        vm.expectRevert(WorkLatchEscrow.BadParams.selector);
+        escrow.proposeSplit(id, 10_001);
+        vm.prank(client);
+        vm.expectRevert(WorkLatchEscrow.BadParams.selector);
+        escrow.acceptSplit(id, 5_000); // nothing proposed
+    }
+
+    function test_split_zeroAndFullShares() public {
+        uint256 a = _disputed();
+        vm.prank(client);
+        escrow.proposeSplit(a, 0);
+        uint256 c0 = client.balance;
+        vm.prank(freelancer);
+        escrow.acceptSplit(a, 0);
+        assertEq(client.balance - c0, AMOUNT);
+
+        uint256 b = _disputed();
+        vm.prank(freelancer);
+        escrow.proposeSplit(b, 10_000);
+        uint256 f0 = freelancer.balance;
+        vm.prank(client);
+        escrow.acceptSplit(b, 10_000);
+        assertEq(freelancer.balance - f0, AMOUNT * 9_750 / 10_000);
+        assertEq(escrow.totalLocked(), 0);
     }
 }

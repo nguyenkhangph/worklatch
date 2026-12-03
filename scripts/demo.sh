@@ -6,7 +6,8 @@
 #   BRANCH=silent  ./scripts/demo.sh   # client says nothing, Reactive pays after REVIEW seconds (default)
 #   BRANCH=approve ./scripts/demo.sh   # client approves, Reactive pays right away
 #   BRANCH=refund  ./scripts/demo.sh   # freelancer never submits, Reactive refunds the client
-#   BRANCH=dispute ./scripts/demo.sh   # client disputes, nothing is paid (funds stay locked)
+#   BRANCH=dispute ./scripts/demo.sh   # client disputes, nothing is auto-paid; then both agree a 50/50 split
+#   BRANCH=revision ./scripts/demo.sh  # client asks for changes, freelancer resubmits, Reactive pays on silence
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env; set +a
@@ -54,6 +55,19 @@ if [ "$BRANCH" != refund ]; then
     --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json | txh)
   echo "submit tx $ORIGIN_TX  workHash $HASH"
 fi
+REVISION_TX=""
+if [ "$BRANCH" = revision ]; then
+  say "Client asks for changes instead of disputing (delivery clock restarts)"
+  REVISION_TX=$(cast send "$ESCROW_ADDRESS" "requestRevision(uint256,string)" "$JOB" "please add a dark version" \
+    --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
+  echo "requestRevision tx $REVISION_TX"
+  sleep 15
+  say "Freelancer resubmits"
+  HASH=$(cast keccak "logo-final-v2.svg contents")
+  ORIGIN_TX=$(cast send "$ESCROW_ADDRESS" "submit(uint256,bytes32,string)" "$JOB" "$HASH" "ipfs://demo-logo-v2" \
+    --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json | txh)
+  echo "resubmit tx $ORIGIN_TX"
+fi
 if [ "$BRANCH" = approve ]; then
   say "Client approves"
   ORIGIN_TX=$(cast send "$ESCROW_ADDRESS" "approve(uint256)" "$JOB" \
@@ -72,7 +86,16 @@ if [ "$BRANCH" = dispute ]; then
   RELEASED=$(getlogs "$DEST_RPC" "$ESCROW_ADDRESS" "$DEST_FROM" "JobReleased(uint256,address,uint256,uint256,uint8)" "$JOB_HEX" | jq length)
   echo "JobReleased events for this job: $RELEASED"
   SETTLE_TX=""
-  if [ "${DISPUTE_SETTLE:-freelancer}" = freelancer ]; then
+  if [ "${DISPUTE_SETTLE:-split}" = split ]; then
+    say "No arbiter: the freelancer offers 50/50, the client accepts"
+    PROPOSE_TX=$(cast send "$ESCROW_ADDRESS" "proposeSplit(uint256,uint16)" "$JOB" 5000 \
+      --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json | txh)
+    echo "proposeSplit tx $PROPOSE_TX"
+    SETTLE_TX=$(cast send "$ESCROW_ADDRESS" "acceptSplit(uint256,uint16)" "$JOB" 5000 \
+      --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
+    echo "acceptSplit tx $SETTLE_TX"
+  fi
+  if [ "${DISPUTE_SETTLE:-split}" = freelancer ]; then
     say "Freelancer concedes: refundDisputed (client gets the money back, no arbiter needed)"
     SETTLE_TX=$(cast send "$ESCROW_ADDRESS" "refundDisputed(uint256)" "$JOB" \
       --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json | txh)
@@ -80,7 +103,7 @@ if [ "$BRANCH" = dispute ]; then
   fi
   if [ -n "${PROOF_OUT:-}" ]; then
     printf '| dispute | %s | dispute `%s` | none: %s JobReleased after review window (status 5) | %s | %s |\n' \
-      "$JOB" "$ORIGIN_TX" "$RELEASED" "${SETTLE_TX:+refundDisputed \`$SETTLE_TX\`}" "-" >> "$PROOF_OUT"
+      "$JOB" "$ORIGIN_TX" "$RELEASED" "${SETTLE_TX:+settled \`$SETTLE_TX\`}" "-" >> "$PROOF_OUT"
   fi
   exit 0
 fi
@@ -113,7 +136,7 @@ printf '| destination callback | %s | %s |\n' "$DEST_CHAIN_ID" "$CB_TX"
 O_BLK=$(cast receipt "$ORIGIN_TX" blockNumber --rpc-url "$DEST_RPC")
 C_BLK=$(cast receipt "$CB_TX" blockNumber --rpc-url "$DEST_RPC")
 O_TS=$(cast block "$O_BLK" -f timestamp --rpc-url "$DEST_RPC"); C_TS=$(cast block "$C_BLK" -f timestamp --rpc-url "$DEST_RPC")
-case $BRANCH in refund) DUE_NOTE="after fund (incl. ${DELIVER}s deliver window)";; approve) DUE_NOTE="after approve";; *) DUE_NOTE="after submit (incl. ${REVIEW}s review window)";; esac
+case $BRANCH in refund) DUE_NOTE="after fund (incl. ${DELIVER}s deliver window)";; approve) DUE_NOTE="after approve";; revision) DUE_NOTE="after resubmit (incl. ${REVIEW}s review window); revision \`$REVISION_TX\`";; *) DUE_NOTE="after submit (incl. ${REVIEW}s review window)";; esac
 echo "origin -> callback: $((C_TS - O_TS)) s ($DUE_NOTE)"
 if [ -n "${PROOF_OUT:-}" ]; then
   printf '| %s | %s | `%s` | `%s` | `%s` | %s s %s |\n' "$BRANCH" "$JOB" "$ORIGIN_TX" "$REACT_TX" "$CB_TX" "$((C_TS - O_TS))" "$DUE_NOTE" >> "$PROOF_OUT"

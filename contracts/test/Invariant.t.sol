@@ -44,6 +44,17 @@ contract EscrowHandler is Test {
         return ids[seed % ids.length];
     }
 
+    /// @dev First job at or after `seed` (wrapping) in `want`, so random sequences actually
+    ///      reach deep states instead of mostly hitting jobs in the wrong status.
+    function _find(uint256 seed, WorkLatchEscrow.Status want) internal view returns (bool, uint256) {
+        uint256 n = ids.length;
+        for (uint256 k = 0; k < n; k++) {
+            uint256 id = ids[(seed % n + k) % n];
+            if (escrow.getJob(id).status == want) return (true, id);
+        }
+        return (false, 0);
+    }
+
     function create(uint256 who, uint96 amount, uint32 deliver, uint32 review) external {
         amount = uint96(bound(amount, 1, 10 ether));
         deliver = uint32(bound(deliver, 1, 30 days));
@@ -54,7 +65,8 @@ contract EscrowHandler is Test {
 
     function fund(uint256 seed) external {
         if (ids.length == 0) return;
-        uint256 id = _id(seed);
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Open);
+        if (!found) return;
         WorkLatchEscrow.Job memory j = escrow.getJob(id);
         if (j.status != WorkLatchEscrow.Status.Open) return;
         vm.prank(j.client);
@@ -64,7 +76,8 @@ contract EscrowHandler is Test {
 
     function submit(uint256 seed) external {
         if (ids.length == 0) return;
-        uint256 id = _id(seed);
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Funded);
+        if (!found) return;
         WorkLatchEscrow.Job memory j = escrow.getJob(id);
         if (j.status != WorkLatchEscrow.Status.Funded || block.timestamp >= j.deliverDeadline) return;
         vm.prank(j.freelancer);
@@ -73,7 +86,8 @@ contract EscrowHandler is Test {
 
     function approve(uint256 seed) external {
         if (ids.length == 0) return;
-        uint256 id = _id(seed);
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Submitted);
+        if (!found) return;
         WorkLatchEscrow.Job memory j = escrow.getJob(id);
         if (j.status != WorkLatchEscrow.Status.Submitted) return;
         vm.prank(j.client);
@@ -82,7 +96,8 @@ contract EscrowHandler is Test {
 
     function dispute(uint256 seed) external {
         if (ids.length == 0) return;
-        uint256 id = _id(seed);
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Submitted);
+        if (!found) return;
         WorkLatchEscrow.Job memory j = escrow.getJob(id);
         if (j.status != WorkLatchEscrow.Status.Submitted || block.timestamp >= j.reviewDeadline) return;
         vm.prank(j.client);
@@ -91,7 +106,8 @@ contract EscrowHandler is Test {
 
     function concede(uint256 seed, bool byClient) external {
         if (ids.length == 0) return;
-        uint256 id = _id(seed);
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Disputed);
+        if (!found) return;
         WorkLatchEscrow.Job memory j = escrow.getJob(id);
         if (j.status != WorkLatchEscrow.Status.Disputed) return;
         if (byClient) {
@@ -101,6 +117,32 @@ contract EscrowHandler is Test {
             vm.prank(j.freelancer);
             escrow.refundDisputed(id);
         }
+        _settled(id, j.amount);
+    }
+
+    function requestRevision(uint256 seed) external {
+        if (ids.length == 0) return;
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Submitted);
+        if (!found) return;
+        WorkLatchEscrow.Job memory j = escrow.getJob(id);
+        if (j.status != WorkLatchEscrow.Status.Submitted || block.timestamp >= j.reviewDeadline) return;
+        if (escrow.revisionsUsed(id) >= escrow.MAX_REVISIONS()) return;
+        vm.prank(j.client);
+        escrow.requestRevision(id, "change");
+    }
+
+    function split(uint256 seed, uint16 bps, bool clientProposes) external {
+        if (ids.length == 0) return;
+        (bool found, uint256 id) = _find(seed, WorkLatchEscrow.Status.Disputed);
+        if (!found) return;
+        WorkLatchEscrow.Job memory j = escrow.getJob(id);
+        if (j.status != WorkLatchEscrow.Status.Disputed) return;
+        bps = uint16(bound(bps, 0, 10_000));
+        (address a, address b) = clientProposes ? (j.client, j.freelancer) : (j.freelancer, j.client);
+        vm.prank(a);
+        escrow.proposeSplit(id, bps);
+        vm.prank(b);
+        escrow.acceptSplit(id, bps);
         _settled(id, j.amount);
     }
 

@@ -187,6 +187,19 @@ export default [
   },
   {
     "type": "function",
+    "name": "REVISION_TOPIC",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "SUBMITTED_TOPIC",
     "inputs": [],
     "outputs": [

@@ -40,7 +40,8 @@ contract WorkLatchEscrow is IPayer {
         Approved, // client approved, executed by Reactive callback
         ReviewExpired, // client silent until review deadline, executed by Reactive callback
         ClientConceded, // client withdrew its dispute and released
-        Fallback // permissionless fallback long after the deadline (Reactive was down)
+        Fallback, // permissionless fallback long after the deadline (Reactive was down)
+        Split // dispute closed by a split both sides agreed to
     }
 
     struct Job {
@@ -79,6 +80,11 @@ contract WorkLatchEscrow is IPayer {
     event JobApproved(uint256 indexed jobId);
     /// @dev Reactive subscribes to this one and stops watching the job.
     event JobDisputed(uint256 indexed jobId, string reason);
+    /// @notice Client asked for changes. The job goes back to Funded with a fresh delivery
+    ///         deadline; Reactive re-arms the refund timer from this event.
+    event RevisionRequested(uint256 indexed jobId, uint8 revision, uint64 deliverDeadline, string note);
+    event SplitProposed(uint256 indexed jobId, address indexed by, uint16 freelancerBps);
+    event JobSplit(uint256 indexed jobId, uint16 freelancerBps, uint256 toFreelancer, uint256 toClient, uint256 fee);
     /// @dev Reactive subscribes to this one as the settlement confirmation.
     event JobReleased(
         uint256 indexed jobId, address indexed freelancer, uint256 payout, uint256 fee, ReleaseReason reason
@@ -107,6 +113,7 @@ contract WorkLatchEscrow is IPayer {
 
     uint16 public constant MAX_FEE_BPS = 1_000; // 10 %
     uint64 public constant MAX_WINDOW = 365 days;
+    uint8 public constant MAX_REVISIONS = 2;
 
     // -------------------------------------------------------------- immutables
 
@@ -133,6 +140,11 @@ contract WorkLatchEscrow is IPayer {
     mapping(address => uint256) public owed;
     uint256 public totalOwed;
     mapping(uint256 => Job) internal _jobs;
+    /// @notice Revisions the client has used on a job (at most MAX_REVISIONS).
+    mapping(uint256 => uint8) public revisionsUsed;
+    /// @notice Open split offer on a disputed job: who proposed it and the freelancer's share in bps.
+    mapping(uint256 => address) public splitProposer;
+    mapping(uint256 => uint16) public splitBps;
 
     uint256 private _lock = 1;
 
@@ -271,7 +283,8 @@ contract WorkLatchEscrow is IPayer {
     }
 
     /// @notice Client blocks the automatic payout during the review window.
-    /// @dev There is no arbitration: funds stay locked until one side concedes
+    /// @dev There is no arbitration: funds stay locked until the two sides agree
+    ///      (`proposeSplit` + `acceptSplit`) or one side concedes
     ///      (`releaseDisputed` by the client or `refundDisputed` by the freelancer).
     function dispute(uint256 jobId, string calldata reason) external {
         Job storage j = _jobs[jobId];
@@ -280,6 +293,65 @@ contract WorkLatchEscrow is IPayer {
         if (block.timestamp >= j.reviewDeadline) revert TooLate();
         j.status = Status.Disputed;
         emit JobDisputed(jobId, reason);
+    }
+
+    /// @notice Client asks for changes instead of disputing. Allowed inside the review window,
+    ///         at most MAX_REVISIONS times. The job returns to Funded with a fresh delivery
+    ///         deadline (now + deliverWindow); funds stay in escrow and the usual rules apply:
+    ///         resubmit and the review clock starts again, miss it and the client is refunded.
+    function requestRevision(uint256 jobId, string calldata note) external {
+        Job storage j = _jobs[jobId];
+        if (msg.sender != j.client) revert NotAuthorized();
+        if (j.status != Status.Submitted) revert BadStatus(j.status);
+        if (block.timestamp >= j.reviewDeadline) revert TooLate();
+        uint8 used = revisionsUsed[jobId];
+        if (used >= MAX_REVISIONS) revert BadParams();
+
+        revisionsUsed[jobId] = used + 1;
+        uint64 deliverDeadline = uint64(block.timestamp) + j.deliverWindow;
+        j.deliverDeadline = deliverDeadline;
+        j.reviewDeadline = 0;
+        j.workHash = bytes32(0);
+        j.status = Status.Funded;
+        emit RevisionRequested(jobId, used + 1, deliverDeadline, note);
+    }
+
+    /// @notice Either side of a dispute offers a split: `freelancerBps` of the amount to the
+    ///         freelancer (fee applies to that part only), the rest back to the client.
+    ///         A new offer replaces the previous one.
+    function proposeSplit(uint256 jobId, uint16 freelancerBps) external {
+        Job storage j = _jobs[jobId];
+        if (msg.sender != j.client && msg.sender != j.freelancer) revert NotAuthorized();
+        if (j.status != Status.Disputed) revert BadStatus(j.status);
+        if (freelancerBps > 10_000) revert BadParams();
+        splitProposer[jobId] = msg.sender;
+        splitBps[jobId] = freelancerBps;
+        emit SplitProposed(jobId, msg.sender, freelancerBps);
+    }
+
+    /// @notice The other side accepts the open offer. `freelancerBps` must match it, so an
+    ///         offer changed in the same block cannot be accepted by surprise.
+    function acceptSplit(uint256 jobId, uint16 freelancerBps) external nonReentrant {
+        Job storage j = _jobs[jobId];
+        if (msg.sender != j.client && msg.sender != j.freelancer) revert NotAuthorized();
+        if (j.status != Status.Disputed) revert BadStatus(j.status);
+        address by = splitProposer[jobId];
+        if (by == address(0) || by == msg.sender || splitBps[jobId] != freelancerBps) revert BadParams();
+
+        uint256 amount = j.amount;
+        j.status = Status.Released;
+        totalLocked -= amount;
+        delete splitProposer[jobId];
+        delete splitBps[jobId];
+
+        uint256 gross = (amount * freelancerBps) / 10_000;
+        uint256 fee = (gross * feeBps) / 10_000;
+        uint256 toClient = amount - gross;
+        if (gross - fee > 0) _send(j.freelancer, gross - fee);
+        if (fee > 0) _send(feeRecipient, fee);
+        if (toClient > 0) _send(j.client, toClient);
+        emit JobSplit(jobId, freelancerBps, gross - fee, toClient, fee);
+        emit JobReleased(jobId, j.freelancer, gross - fee, fee, ReleaseReason.Split);
     }
 
     /// @notice In a dispute the client may change its mind and pay the freelancer.

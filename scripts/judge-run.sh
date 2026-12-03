@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs every remaining branch on testnet, then verifies both contracts.
+# Runs every branch on testnet (silent, approve, refund, dispute + split, revision, two
+# jobs at once), then verifies both contracts.
 # Writes a markdown table to proof/branches.md. Takes about 15 minutes.
 #
 #   ./scripts/judge-run.sh            # everything
@@ -18,7 +19,7 @@ echo "freelancer $ME  $(cast balance "$ME" --ether --rpc-url "$DEST_RPC") ETH"
 echo "client     $CLIENT  $(cast balance "$CLIENT" --ether --rpc-url "$DEST_RPC") ETH"
 echo "escrow debt $(cast call "$ESCROW_ADDRESS" 'debt()(uint256)' --rpc-url "$DEST_RPC")  reactive lREACT $(cast balance "$REACTIVE_ADDRESS" --ether --rpc-url "$LASNA_RPC")"
 CB=$(cast balance "$CLIENT" --rpc-url "$DEST_RPC")
-[ "$CB" -lt 3200000000000000 ] && { echo "Client needs at least 0.0032 ETH on Sepolia"; exit 1; }
+[ "$CB" -lt 2500000000000000 ] && { echo "Client needs at least 0.0025 ETH on Sepolia"; exit 1; }
 
 {
   echo "# Testnet runs ($(date -u +%Y-%m-%dT%H:%MZ))"
@@ -30,13 +31,14 @@ CB=$(cast balance "$CLIENT" --rpc-url "$DEST_RPC")
 } > "$PROOF_OUT"
 
 FAILED=()
-for b in approve refund dispute; do
+export AMOUNT=${AMOUNT:-0.0005ether}
+for b in ${BRANCHES:-silent approve refund dispute revision}; do
   say "Branch: $b"
   BRANCH=$b ./scripts/demo.sh || FAILED+=("$b")
 done
 
 say "Two jobs at once: both miss the deadline, Cron refunds both"
-AMT=$(cast to-wei 0.001)
+AMT=$(cast to-wei ${AMOUNT%ether})
 DEST_FROM=$(cast block-number --rpc-url "$DEST_RPC")
 JOBS=()
 for i in 1 2; do

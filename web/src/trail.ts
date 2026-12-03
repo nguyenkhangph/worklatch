@@ -215,6 +215,7 @@ export type Link = {
   callback?: Ev; // destination-chain tx executed by the callback proxy
   proof?: CallbackProof;
   cron?: boolean; // triggered by the Lasna Cron heartbeat, not by a destination tx
+  noReact?: boolean; // a step Reactive does not need to see (e.g. a split offer)
 };
 
 export function buildLinks(t: Trail): Link[] {
@@ -232,13 +233,16 @@ export function buildLinks(t: Trail): Link[] {
     DeliverableSubmitted: "Work submitted",
     JobApproved: "Client approved",
     JobDisputed: "Client disputed",
+    RevisionRequested: "Client asked for changes, delivery clock restarted",
+    SplitProposed: "Split offered",
+    JobSplit: "Dispute settled by an agreed split",
   };
   const reqTx = new Set(rnk.filter((r) => r.name === "CallbackRequested").map((r) => r.tx));
   for (const d of dest) {
     if (!names[d.name]) continue;
     const react = byOrigin(d.tx);
     if (react && reqTx.has(react.tx)) continue; // shown below as the callback request it triggered
-    out.push({ label: names[d.name], origin: d, react });
+    out.push({ label: names[d.name], origin: d, react, noReact: d.name === "SplitProposed" });
   }
   // callbacks: Nth request ↔ Nth callback-executed escrow event
   const reqs = rnk.filter((r) => r.name === "CallbackRequested");
