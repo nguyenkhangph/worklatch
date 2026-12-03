@@ -26,13 +26,20 @@ B_ETH=$(cast balance "$B" --rpc-url "$DEST_RPC"); B_USDC=$(cast call "$USDC" "ba
 for v in "$A_ETH" "$A_RE" "$B_ETH" "$B_USDC"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "Could not read balances (RPC down?)"; exit 1; }; done
 echo "A freelancer/deployer $A: Base $(cast from-wei "$A_ETH") ETH, Reactive $(cast from-wei "$A_RE") REACT"
 echo "B client              $B: Base $(cast from-wei "$B_ETH") ETH, $(echo "scale=2; $B_USDC/1000000" | bc) USDC"
+lt() { [ "$(echo "$1 < $2" | bc)" = 1 ]; }   # wei values overflow bash integers
 NEED=0
-if [ -z "${SKIP_DEPLOY:-}" ]; then
-  [ "$A_ETH" -lt 1500000000000000 ] && { echo "NEED: A needs ~0.0015 ETH on Base"; NEED=1; }
-  [ "$A_RE" -lt 12500000000000000000 ] && { echo "NEED: A needs ~12.5 REACT on Reactive mainnet (bridge at portal.reactive.network or withdraw native REACT from an exchange)"; NEED=1; }
+# an escrow deployed by an interrupted run but never wired: reuse it instead of paying again
+if [ -z "${SKIP_DEPLOY:-}" ] && [ -n "${ESCROW_ADDRESS:-}" ] && [ -z "${REACTIVE_ADDRESS:-}" ]; then
+  export REUSE_ESCROW=$ESCROW_ADDRESS
+  echo "Reusing the unwired escrow $REUSE_ESCROW from the last run"
 fi
-[ "$B_ETH" -lt 200000000000000 ] && { echo "NEED: B needs ~0.0002 ETH on Base"; NEED=1; }
-[ "$B_USDC" -lt 4000000 ] && { echo "NEED: B needs 4 USDC on Base"; NEED=1; }
+if [ -z "${SKIP_DEPLOY:-}" ]; then
+  MIN_A=$([ -n "${REUSE_ESCROW:-}" ] && echo 700000000000000 || echo 1500000000000000)
+  lt "$A_ETH" "$MIN_A" && { echo "NEED: A needs ~$(cast from-wei "$MIN_A") ETH on Base"; NEED=1; }
+  lt "$A_RE" 12500000000000000000 && { echo "NEED: A needs ~12.5 REACT on Reactive mainnet (bridge at portal.reactive.network or withdraw native REACT from an exchange)"; NEED=1; }
+fi
+lt "$B_ETH" 200000000000000 && { echo "NEED: B needs ~0.0002 ETH on Base"; NEED=1; }
+lt "$B_USDC" 4000000 && { echo "NEED: B needs 4 USDC on Base"; NEED=1; }
 [ $NEED = 1 ] && { echo "Top up, then run again."; exit 1; }
 
 if [ -z "${SKIP_DEPLOY:-}" ]; then

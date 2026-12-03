@@ -17,10 +17,19 @@ SYSTEM=0x8888888888888888888888888888888888888888
 SOLC_FLAG=${SOLC_PATH:+--use $SOLC_PATH}
 
 cd contracts
-echo "==> [1/5] Deploy WorkLatchEscrow on chain $DEST_CHAIN_ID"
-OUT=$(forge script script/Deploy.s.sol:DeployEscrow --rpc-url "$DEST_RPC" --broadcast $SOLC_FLAG 2>&1) || { echo "$OUT"; exit 1; }
-ESCROW_ADDRESS=$(echo "$OUT" | grep -oE 'WorkLatchEscrow: 0x[0-9a-fA-F]{40}' | awk '{print $2}')
-echo "    escrow   = $ESCROW_ADDRESS"
+if [ -n "${REUSE_ESCROW:-}" ]; then
+  # an escrow from an earlier, interrupted run that was never wired (setReactive is one-time)
+  ESCROW_ADDRESS=$REUSE_ESCROW
+  [ "$(cast call "$ESCROW_ADDRESS" 'reactive()(address)' --rpc-url "$DEST_RPC")" = 0x0000000000000000000000000000000000000000 ] \
+    || { echo "Escrow $ESCROW_ADDRESS is already wired to a reactive contract"; exit 1; }
+  echo "==> [1/5] Reusing escrow $ESCROW_ADDRESS on chain $DEST_CHAIN_ID"
+else
+  echo "==> [1/5] Deploy WorkLatchEscrow on chain $DEST_CHAIN_ID"
+  OUT=$(forge script script/Deploy.s.sol:DeployEscrow --rpc-url "$DEST_RPC" --broadcast $SOLC_FLAG 2>&1) || { echo "$OUT"; exit 1; }
+  ESCROW_ADDRESS=$(echo "$OUT" | grep -oE 'WorkLatchEscrow: 0x[0-9a-fA-F]{40}' | awk '{print $2}')
+  echo "    escrow   = $ESCROW_ADDRESS"
+  sed -i.bak -e "s|^ESCROW_ADDRESS=.*|ESCROW_ADDRESS=$ESCROW_ADDRESS|" "$ROOT/$ENV_FILE" && rm -f "$ROOT/$ENV_FILE.bak"
+fi
 
 echo "==> [2/5] Deploy WorkLatchReactive on Reactive ($LASNA_RPC)"
 OUT=$(ESCROW_ADDRESS=$ESCROW_ADDRESS forge script script/Deploy.s.sol:DeployReactive --rpc-url "$LASNA_RPC" --broadcast $SOLC_FLAG 2>&1) || { echo "$OUT"; exit 1; }
