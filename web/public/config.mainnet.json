@@ -1,0 +1,9 @@
+{
+  "destChainId": 8453,
+  "destRpc": "https://mainnet.base.org",
+  "escrow": "0x0000000000000000000000000000000000000000",
+  "lasnaRpc": "https://mainnet-rpc.rnk.dev/",
+  "reactive": "0x0000000000000000000000000000000000000000",
+  "reactiveChainId": 1597,
+  "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+}

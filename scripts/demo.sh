@@ -8,9 +8,15 @@
 #   BRANCH=refund  ./scripts/demo.sh   # freelancer never submits, Reactive refunds the client
 #   BRANCH=dispute ./scripts/demo.sh   # client disputes, nothing is auto-paid; then both agree a 50/50 split
 #   BRANCH=revision ./scripts/demo.sh  # client asks for changes, freelancer resubmits, Reactive pays on silence
+#
+# v3, paid in USDC instead of ETH (amount in token units, 1000000 = 1 USDC):
+#   TOKEN=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 AMOUNT=1000000 ENV_FILE=.env.mainnet ./scripts/demo.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; source .env; set +a
+ENV_FILE=${ENV_FILE:-.env}
+set -a; source "$ENV_FILE"; set +a
+TOKEN=${TOKEN:-}
+REACTIVE_CHAIN_ID=$(cast chain-id --rpc-url "$LASNA_RPC")
 
 BRANCH=${BRANCH:-silent}
 AMOUNT=${AMOUNT:-0.001ether}
@@ -34,17 +40,32 @@ LASNA_FROM=$(cast block-number --rpc-url "$LASNA_RPC")
 DEST_FROM=$(cast block-number --rpc-url "$DEST_RPC")
 
 [ "$BRANCH" = refund ] && DELIVER=${DELIVER_REFUND:-60}
-say "Freelancer creates job (deliver ${DELIVER}s, review ${REVIEW}s, $AMOUNT)"
-R=$(cast send "$ESCROW_ADDRESS" "createJob(address,uint256,uint64,uint64,string)" \
-  "$CLIENT" "$(cast to-wei ${AMOUNT%ether})" "$DELIVER" "$REVIEW" "WorkLatch demo: logo in SVG + PNG" \
-  --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json)
-JOB_HEX=$(echo "$R" | jq -r '.logs[0].topics[1]')
+if [ -n "$TOKEN" ]; then
+  say "Freelancer creates job (deliver ${DELIVER}s, review ${REVIEW}s, $AMOUNT units of token $TOKEN)"
+  R=$(cast send "$ESCROW_ADDRESS" "createJobWithToken(address,address,uint256,uint64,uint64,string)" \
+    "$CLIENT" "$TOKEN" "$AMOUNT" "$DELIVER" "$REVIEW" "WorkLatch demo: logo in SVG + PNG, paid in USDC" \
+    --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json)
+else
+  say "Freelancer creates job (deliver ${DELIVER}s, review ${REVIEW}s, $AMOUNT)"
+  R=$(cast send "$ESCROW_ADDRESS" "createJob(address,uint256,uint64,uint64,string)" \
+    "$CLIENT" "$(cast to-wei ${AMOUNT%ether})" "$DELIVER" "$REVIEW" "WorkLatch demo: logo in SVG + PNG" \
+    --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json)
+fi
+JOB_HEX=$(echo "$R" | jq -r '.logs[-1].topics[1]')
 JOB=$(cast to-dec "$JOB_HEX")
 echo "job #$JOB  create tx $(echo "$R" | txh)"
 
 say "Client funds it (the only thing the client must do)"
-FUND_TX=$(cast send "$ESCROW_ADDRESS" "fund(uint256)" "$JOB" --value "$AMOUNT" \
-  --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
+if [ -n "$TOKEN" ]; then
+  APPROVE_TOKEN_TX=$(cast send "$TOKEN" "approve(address,uint256)" "$ESCROW_ADDRESS" "$AMOUNT" \
+    --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
+  echo "token approve tx $APPROVE_TOKEN_TX"
+  FUND_TX=$(cast send "$ESCROW_ADDRESS" "fund(uint256)" "$JOB" \
+    --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
+else
+  FUND_TX=$(cast send "$ESCROW_ADDRESS" "fund(uint256)" "$JOB" --value "$AMOUNT" \
+    --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
+fi
 echo "fund tx $FUND_TX"
 ORIGIN_TX=$FUND_TX
 
@@ -123,14 +144,14 @@ REQ=$(getlogs "$LASNA_RPC" "$REACTIVE_ADDRESS" "$LASNA_FROM" "$EVENTSIG_REQ" "$J
 REACT_TX=$(echo "$REQ" | jq -r .transactionHash)
 REACT_BLOCK=$(cast to-dec "$(echo "$REQ" | jq -r .blockNumber)")
 
-say "Verify with rnk_getCallBackLogs at Lasna block $REACT_BLOCK"
+say "Verify with rnk_getCallBackLogs at Reactive block $REACT_BLOCK"
 curl -s "$LASNA_RPC" -H 'content-type: application/json' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"rnk_getCallBackLogs\",\"params\":[$REACT_BLOCK]}" | jq '.result'
 
 say "Transaction chain for job #$JOB ($BRANCH)"
 printf '| step | chain | tx |\n|---|---|---|\n'
 printf '| origin | %s | %s |\n' "$DEST_CHAIN_ID" "$ORIGIN_TX"
-printf '| react() + requestCallbackV_1_0 | 5318007 | %s |\n' "$REACT_TX"
+printf '| react() + requestCallbackV_1_0 | %s | %s |\n' "$REACTIVE_CHAIN_ID" "$REACT_TX"
 printf '| destination callback | %s | %s |\n' "$DEST_CHAIN_ID" "$CB_TX"
 
 O_BLK=$(cast receipt "$ORIGIN_TX" blockNumber --rpc-url "$DEST_RPC")

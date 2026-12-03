@@ -1,8 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatEther, keccak256, parseEther, toBytes, type Address, type Hash } from "viem";
+import { formatEther, keccak256, parseEther, parseUnits, toBytes, type Address, type Hash } from "viem";
 import {
   connectWallet,
+  ensureAllowance,
   escrowAbi,
+  fmtMoney,
+  mainnetReady,
+  NET,
+  netHref,
   explorerAddr,
   explorerTx,
   humanSeconds,
@@ -81,8 +86,10 @@ export default function App() {
   const wallet = useWallet();
   const [ctx, setCtx] = useState<Ctx>();
   const [err, setErr] = useState<string>();
+  const [hasMainnet, setHasMainnet] = useState(NET === "mainnet");
   useEffect(() => {
     loadCtx().then(setCtx).catch((e) => setErr(e.message));
+    mainnetReady.then((ok) => ok && setHasMainnet(true));
   }, []);
 
   return (
@@ -94,6 +101,10 @@ export default function App() {
           WorkLatch
         </a>
         <nav className="topnav">
+          {hasMainnet && <span className="netswitch" role="group" aria-label="Network">
+            <a href={netHref("testnet")} className={NET === "testnet" ? "on" : undefined} title="v2 on Ethereum Sepolia + Reactive Lasna, paid in test ETH">Testnet</a>
+            <a href={netHref("mainnet")} className={NET === "mainnet" ? "on" : undefined} title="v3 on Base + Reactive mainnet, paid in real USDC">Mainnet · USDC</a>
+          </span>}
           <a href="#/judge" className={route.page === "judge" ? "on" : undefined}>For judges</a>
           <button className="ghost" onClick={() => wallet.connect().catch((e) => alert(e.message))}>
             {wallet.account ? short(wallet.account) : "Connect wallet"}
@@ -102,13 +113,19 @@ export default function App() {
       </header>
       {err && <p className="notice bad">{err}</p>}
       {ctx && isZero(ctx.cfg.escrow) && (
-        <p className="notice">No contracts configured yet. Run <code>scripts/deploy.sh</code> to fill in <code>config.json</code>.</p>
+        <p className="notice">
+          {NET === "mainnet" ? (
+            <>The mainnet (Base + Reactive, USDC) contracts are not deployed yet. The live demo runs on <a href={netHref("testnet", "#/")}>testnet</a>.</>
+          ) : (
+            <>No contracts configured yet. Run <code>scripts/deploy.sh</code> to fill in <code>config.json</code>.</>
+          )}
+        </p>
       )}
       {ctx && route.page === "job" && <JobPage key={route.id.toString()} ctx={ctx} id={route.id} wallet={wallet} />}
       {ctx && route.page === "judge" && <Judge ctx={ctx} />}
       {ctx && route.page === "receipt" && <Receipt key={route.id.toString()} ctx={ctx} id={route.id} />}
-      {ctx && route.page === "home" && <Home ctx={ctx} wallet={wallet} />}
-      {ctx && <Health ctx={ctx} />}
+      {ctx && route.page === "home" && <Home ctx={ctx} wallet={wallet} hasMainnet={hasMainnet} />}
+      {ctx && !isZero(ctx.cfg.escrow) && <Health ctx={ctx} />}
     </div>
   );
 }
@@ -138,11 +155,13 @@ export function Backdrop() {
 
 const MAX_DEMO_WINDOW = 300;
 
-function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
+function Home({ ctx, wallet, hasMainnet }: { ctx: Ctx; wallet: Wallet; hasMainnet: boolean }) {
   const [busy, setBusy] = useState(false);
+  const usdc = ctx.cfg.usdc;
   const [form, setForm] = useState({
     client: "",
-    amount: "0.001",
+    currency: usdc ? "usdc" : "native",
+    amount: usdc ? "1" : "0.001",
     deliver: "2",
     deliverUnit: "min",
     review: "60",
@@ -166,15 +185,15 @@ function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
     try {
       const account = wallet.account ?? (await wallet.connect());
       const client = form.client.trim() ? (form.client.trim() as Address) : ("0x0000000000000000000000000000000000000000" as Address);
-      const hash = await sendEscrow(ctx, account, "createJob", [
-        client,
-        parseEther(form.amount),
-        BigInt(Math.round(Number(form.deliver) * unit(form.deliverUnit))),
-        BigInt(Math.round(Number(form.review) * unit(form.reviewUnit))),
-        form.terms,
-      ]);
+      const d = BigInt(Math.round(Number(form.deliver) * unit(form.deliverUnit)));
+      const r = BigInt(Math.round(Number(form.review) * unit(form.reviewUnit)));
+      const hash =
+        usdc && form.currency === "usdc"
+          ? await sendEscrow(ctx, account, "createJobWithToken", [client, usdc, parseUnits(form.amount, 6), d, r, form.terms])
+          : await sendEscrow(ctx, account, "createJob", [client, parseEther(form.amount), d, r, form.terms]);
       const rc = await ctx.dest.getTransactionReceipt({ hash });
-      const id = BigInt(rc.logs[0].topics[1]!);
+      const created = rc.logs.filter((l) => l.address.toLowerCase() === ctx.cfg.escrow.toLowerCase());
+      const id = BigInt(created[created.length - 1].topics[1]!);
       location.hash = `#/job/${id}`;
     } catch (e) {
       setMsg((e as Error).message.split("\n")[0]);
@@ -215,8 +234,18 @@ function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
             <small>Your client sees this text and its hash before paying.</small>
           </label>
           <label>
-            Price ({ctx.destChain.nativeCurrency.symbol})
-            <input inputMode="decimal" value={form.amount} onChange={set("amount")} required />
+            Price
+            <span className="pair">
+              <input inputMode="decimal" value={form.amount} onChange={set("amount")} required />
+              {usdc ? (
+                <select value={form.currency} onChange={set("currency")} aria-label="Currency">
+                  <option value="usdc">USDC</option>
+                  <option value="native">{ctx.destChain.nativeCurrency.symbol}</option>
+                </select>
+              ) : (
+                <span className="unit">{ctx.destChain.nativeCurrency.symbol}</span>
+              )}
+            </span>
           </label>
           <label>
             Client wallet
@@ -245,10 +274,18 @@ function Home({ ctx, wallet }: { ctx: Ctx; wallet: Wallet }) {
             <button disabled={busy}>{busy ? "Creating job…" : "Create job and get link"}</button>
             {msg && <span className="bad">{msg}</span>}
           </div>
-          <p className="wide muted small">
-            Testnet demo: windows are capped at {MAX_DEMO_WINDOW / 60} minutes. While a job is pending, the reactive contract listens to the Cron10 heartbeat, and
-            every tick is billed in lREACT, so a job left open for days would drain this demo's testnet budget. A production deployment would use Cron100 or slower.
-          </p>
+          {NET === "mainnet" ? (
+            <p className="wide muted small">
+              Mainnet, real money: escrow on Base, automation on Reactive mainnet, paid in USDC (Circle) or ETH. Unaudited demo contracts, so keep
+              amounts small. Windows are capped at {MAX_DEMO_WINDOW / 60} minutes because every Cron10 tick while a job is pending is billed in REACT.
+            </p>
+          ) : (
+            <p className="wide muted small">
+              Testnet demo: windows are capped at {MAX_DEMO_WINDOW / 60} minutes. While a job is pending, the reactive contract listens to the Cron10 heartbeat, and
+              every tick is billed in lREACT, so a job left open for days would drain this demo's testnet budget. A production deployment would use Cron100 or slower.
+              {hasMainnet && <>Real USDC on Base: switch to <a href={netHref("mainnet", "#/")}>Mainnet · USDC</a>.</>}
+            </p>
+          )}
         </form>
       </section>
     </main>
@@ -318,8 +355,8 @@ function JobPage({ ctx, id, wallet }: { ctx: Ctx; id: bigint; wallet: Wallet }) 
   const released = events.find((e) => e.name === "JobReleased");
   const disputedThenRefunded = job.status === "Refunded" && events.some((e) => e.name === "JobDisputed");
   const reason = released ? Number(released.args.reason) : disputedThenRefunded ? 9 : undefined;
-  const sym = ctx.destChain.nativeCurrency.symbol;
-  const shareUrl = `${location.origin}${location.pathname}#/job/${id}`;
+  const sym = job.money.symbol;
+  const shareUrl = `${location.origin}${location.pathname}${location.search}#/job/${id}`;
 
   return (
     <main>
@@ -328,7 +365,7 @@ function JobPage({ ctx, id, wallet }: { ctx: Ctx; id: bigint; wallet: Wallet }) 
           <p className="muted">Job #{id.toString()}</p>
           <span className={`pill ${pillTone(job.status)}`}>{statusLine({ ...job, releaseReason: released ? Number(released.args.reason) : undefined })}</span>
           <h1 className="price">
-            {formatEther(job.amount)} <span>{sym}</span>
+            {fmtMoney(job.amount, job.money).replace(` ${sym}`, "")} <span>{sym}</span>
           </h1>
           <ShareLink url={shareUrl} />
         </div>
@@ -468,11 +505,16 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
     });
   }, [ctx, job.id, job.status, busy]);
 
-  async function run(label: string, fn: string, args: readonly unknown[], value?: bigint) {
+  async function run(label: string, fn: string, args: readonly unknown[], value?: bigint, token?: Address) {
     setBusy(label);
     setMsg(undefined);
     try {
       const account = wallet.account ?? (await wallet.connect());
+      if (token) {
+        setBusy(`Approving ${job.money.symbol}…`);
+        await ensureAllowance(ctx, account, token, job.amount);
+        setBusy(label);
+      }
       const tx = await sendEscrow(ctx, account, fn, args, value);
       setMsg(`${label} done. Tx ${short(tx, 10)}`);
       onDone();
@@ -493,8 +535,13 @@ function Actions(p: { ctx: Ctx; job: Job; wallet: Wallet; isClient: boolean; isF
 
       {job.status === "Open" && isClient && (
         <>
-          <p>Paying locks {formatEther(job.amount)} {sym} in the escrow contract, not with the freelancer. You only need to do this once.</p>
-          <button disabled={!!busy} onClick={() => run("Fund", "fund", [job.id], job.amount)}>{busy ?? `Fund ${formatEther(job.amount)} ${sym}`}</button>
+          <p>
+            Paying locks {fmtMoney(job.amount, job.money)} in the escrow contract, not with the freelancer. You only need to do this once.
+            {!isZero(job.token) && <> Your wallet asks twice: first to let the escrow take exactly this amount of {sym}, then to fund.</>}
+          </p>
+          <button disabled={!!busy} onClick={() => (isZero(job.token) ? run("Fund", "fund", [job.id], job.amount) : run("Fund", "fund", [job.id], undefined, job.token))}>
+            {busy ?? `Fund ${fmtMoney(job.amount, job.money)}`}
+          </button>
         </>
       )}
       {job.status === "Open" && isFreelancer && (
@@ -635,7 +682,7 @@ function Proof({ ctx, links, error }: { ctx: Ctx; links: Link[]; error?: string 
     <section className="panel proof">
       <h2>On-chain proof</h2>
       <p className="muted">
-        Every step, with the transaction on {ctx.destChain.name} and the Reactive Lasna <code>react()</code> transaction that
+        Every step, with the transaction on {ctx.destChain.name} and the Reactive {ctx.rName} <code>react()</code> transaction that
         handled it. Callbacks are cross-checked with <code>rnk_getCallBackLogs</code>.
       </p>
       {error && <p className="bad">Could not read logs: {error}</p>}
@@ -645,11 +692,11 @@ function Proof({ ctx, links, error }: { ctx: Ctx; links: Link[]; error?: string 
           <li key={i}>
             <span className="step">{l.label}</span>
             {l.cron ? (
-              <span className="lane"><em>Trigger</em><span>Cron heartbeat on Lasna, no transaction from anyone</span></span>
+              <span className="lane"><em>Trigger</em><span>Cron heartbeat on {ctx.rName}, no transaction from anyone</span></span>
             ) : (
               <span className="lane"><em>{ctx.destChain.name}</em>{tx(d, l.origin)}</span>
             )}
-            {!l.noReact && <span className="lane"><em>Lasna react()</em>{tx(5318007, l.react)}</span>}
+            {!l.noReact && <span className="lane"><em>{ctx.rName} react()</em>{tx(ctx.rChainId, l.react)}</span>}
             {l.react?.name === "CallbackRequested" && (
               <span className="lane"><em>Callback</em>{tx(d, l.callback)}{l.callback && <b className={l.callback.name === "CallbackIgnored" ? "muted" : "ok"}> {l.callback.name === "CallbackIgnored" ? "ignored, too early" : l.callback.name === "JobRefunded" ? "refunded" : "paid"}</b>}</span>
             )}
@@ -694,7 +741,7 @@ function Health({ ctx }: { ctx: Ctx }) {
     <footer className="health">
       <span className={bad ? "bad" : "ok"}>{bad ? "Debt above zero: callbacks paused until it is paid" : "No debt on either side"}</span>
       <span>
-        Reactive <Addr ctx={ctx} a={ctx.cfg.reactive} chain={5318007} />: {h.cron ? `Cron on, ${h.pending ?? 0} job(s) pending` : "Cron off, nothing pending"}, {h.rRes !== undefined && <>reserve {fmt(h.rRes)} lREACT, </>}balance {fmt(h.rBal)} lREACT, debt {fmt(h.rDebt)}
+        Reactive <Addr ctx={ctx} a={ctx.cfg.reactive} chain={ctx.rChainId} />: {h.cron ? `Cron on, ${h.pending ?? 0} job(s) pending` : "Cron off, nothing pending"}, {h.rRes !== undefined && <>reserve {fmt(h.rRes)} {ctx.rSym}, </>}balance {fmt(h.rBal)} {ctx.rSym}, debt {fmt(h.rDebt)}
       </span>
       <span>
         Escrow <Addr ctx={ctx} a={ctx.cfg.escrow} />: gas budget {fmt(h.budget)}, debt {fmt(h.eDebt)}

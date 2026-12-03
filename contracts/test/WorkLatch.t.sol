@@ -65,7 +65,7 @@ contract WorkLatchTest is Test {
 
     uint256 deliveredCbs; // callbacks already delivered from the mock queue
 
-    function setUp() public {
+    function setUp() public virtual {
         vm.warp(1_800_000_000);
         MockSystem impl = new MockSystem();
         vm.etch(SYSTEM, address(impl).code);

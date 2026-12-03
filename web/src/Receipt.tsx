@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatEther, keccak256, toBytes } from "viem";
-import { type Ctx, type Job, explorerAddr, explorerTx, readJob, short } from "./chain";
+import { keccak256, toBytes } from "viem";
+import { type Ctx, type Job, explorerAddr, explorerTx, fmtMoney, readJob, short } from "./chain";
 import { Trail, type Ev } from "./trail";
 
 /** A settlement receipt for one job: what was agreed, what was delivered, how and when it
@@ -41,7 +41,7 @@ export default function Receipt({ ctx, id }: { ctx: Ctx; id: bigint }) {
   if (job.status === "None") return <p className="notice">Job #{id.toString()} does not exist on this escrow.</p>;
 
   const d = ctx.cfg.destChainId;
-  const sym = ctx.destChain.nativeCurrency.symbol;
+  const m = job.money;
   const dest = events.filter((e) => e.chain === "dest");
   const first = (n: string) => dest.find((e) => e.name === n);
   const last = (n: string) => [...dest].reverse().find((e) => e.name === n);
@@ -84,7 +84,7 @@ export default function Receipt({ ctx, id }: { ctx: Ctx; id: bigint }) {
         </div>
 
         <div className="rc-amount">
-          <b>{formatEther(job.amount)} {sym}</b>
+          <b>{fmtMoney(job.amount, m)}</b>
           <span className={`pill ${job.status === "Released" || job.status === "Refunded" ? "good" : ""}`}>{job.status}</span>
         </div>
         {settledBy && <p className="rc-outcome">{settledBy}{split ? `: ${Number(split.args.freelancerBps) / 100}% to the freelancer, the rest back to the client` : ""}.</p>}
@@ -92,9 +92,9 @@ export default function Receipt({ ctx, id }: { ctx: Ctx; id: bigint }) {
         <dl className="facts">
           <dt>Freelancer</dt><dd><a href={explorerAddr(d, job.freelancer)} target="_blank" rel="noreferrer"><code>{job.freelancer}</code></a></dd>
           <dt>Client</dt><dd><a href={explorerAddr(d, job.client)} target="_blank" rel="noreferrer"><code>{job.client}</code></a></dd>
-          {released && <><dt>Paid to freelancer</dt><dd>{formatEther(released.args.payout as bigint)} {sym} (fee {formatEther(released.args.fee as bigint)} {sym})</dd></>}
-          {split && <><dt>Returned to client</dt><dd>{formatEther(split.args.toClient as bigint)} {sym}</dd></>}
-          {refunded && <><dt>Refunded to client</dt><dd>{formatEther(refunded.args.amount as bigint)} {sym}</dd></>}
+          {released && <><dt>Paid to freelancer</dt><dd>{fmtMoney(released.args.payout as bigint, m)} (fee {fmtMoney(released.args.fee as bigint, m)})</dd></>}
+          {split && <><dt>Returned to client</dt><dd>{fmtMoney(split.args.toClient as bigint, m)}</dd></>}
+          {refunded && <><dt>Refunded to client</dt><dd>{fmtMoney(refunded.args.amount as bigint, m)}</dd></>}
           <dt>Terms</dt><dd>{terms ?? "…"}<br /><small className="muted">keccak256 <code>{job.termsHash}</code>{terms && keccak256(toBytes(terms)) === job.termsHash ? " (matches the text above)" : ""}</small></dd>
           <dt>Delivered work</dt><dd>{/^0x0+$/.test(job.workHash) ? "nothing submitted" : <code>{job.workHash}</code>}</dd>
           <dt>Escrow</dt><dd><a href={explorerAddr(d, ctx.cfg.escrow)} target="_blank" rel="noreferrer"><code>{short(ctx.cfg.escrow, 10)}</code></a> on {ctx.destChain.name}</dd>
@@ -112,7 +112,7 @@ export default function Receipt({ ctx, id }: { ctx: Ctx; id: bigint }) {
       <section className="panel">
         <h2>Timeline</h2>
         <table className="runs">
-          <thead><tr><th>Step</th><th>Time</th><th>Transaction ({ctx.destChain.name})</th><th>Reactive (Lasna)</th></tr></thead>
+          <thead><tr><th>Step</th><th>Time</th><th>Transaction ({ctx.destChain.name})</th><th>Reactive ({ctx.rName})</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const lasna = r.label === "Settled" && byReactive ? lastReq : undefined;
@@ -121,7 +121,7 @@ export default function Receipt({ ctx, id }: { ctx: Ctx; id: bigint }) {
                   <td>{r.label}</td>
                   <td>{when(r.e)}</td>
                   <td><a href={explorerTx(d, r.e!.tx)} target="_blank" rel="noreferrer"><code>{short(r.e!.tx, 10)}</code></a></td>
-                  <td>{lasna ? <a href={explorerTx(5318007, lasna.tx)} target="_blank" rel="noreferrer"><code>{short(lasna.tx, 10)}</code></a> : <span className="muted">–</span>}</td>
+                  <td>{lasna ? <a href={explorerTx(ctx.rChainId, lasna.tx)} target="_blank" rel="noreferrer"><code>{short(lasna.tx, 10)}</code></a> : <span className="muted">–</span>}</td>
                 </tr>
               );
             })}

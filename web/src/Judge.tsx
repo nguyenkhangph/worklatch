@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatEther } from "viem";
-import { type Ctx, type Job, explorerAddr, explorerTx, readJob, short } from "./chain";
+import { type Ctx, type Job, explorerAddr, explorerTx, fmtMoney, mainnetReady, NET, netHref, readJob, short } from "./chain";
 
 type Run = {
   branch: string;
@@ -23,9 +22,11 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
   const [data, setData] = useState<Runs>();
   const [jobs, setJobs] = useState<Record<number, Job>>({});
   const d = ctx.cfg.destChainId;
+  const [hasMainnet, setHasMainnet] = useState(false);
+  useEffect(() => void mainnetReady.then(setHasMainnet), []);
 
   useEffect(() => {
-    fetch("./runs.json", { cache: "no-store" })
+    fetch(NET === "mainnet" ? "./runs.mainnet.json" : "./runs.json", { cache: "no-store" })
       .then((r) => r.json())
       .then((r: Runs) => {
         setData(r);
@@ -50,18 +51,18 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
         <h1>For judges</h1>
         <p>
           WorkLatch settles freelance jobs without anyone pressing a button after funding. The escrow lives on{" "}
-          {ctx.destChain.name}; a reactive contract on Lasna watches it and calls back to pay, refund or hold. Everything below is
+          {ctx.destChain.name}; a reactive contract on {ctx.rName} watches it and calls back to pay, refund or hold. Everything below is
           read from the chain or links to an explorer.
         </p>
         <dl className="facts">
           <dt>Escrow ({ctx.destChain.name})</dt>
           <dd>
             <a href={explorerAddr(d, ctx.cfg.escrow)} target="_blank" rel="noreferrer"><code>{ctx.cfg.escrow}</code></a>{" "}
-            <a className="muted" href={`https://eth-sepolia.blockscout.com/address/${ctx.cfg.escrow}?tab=contract`} target="_blank" rel="noreferrer">source</a>
+            <a className="muted" href={`https://${d === 8453 ? "base" : "eth-sepolia"}.blockscout.com/address/${ctx.cfg.escrow}?tab=contract`} target="_blank" rel="noreferrer">source</a>
           </dd>
-          <dt>Reactive (Lasna)</dt>
+          <dt>Reactive ({ctx.rName})</dt>
           <dd>
-            <a href={explorerAddr(5318007, ctx.cfg.reactive)} target="_blank" rel="noreferrer"><code>{ctx.cfg.reactive}</code></a>
+            <a href={explorerAddr(ctx.rChainId, ctx.cfg.reactive)} target="_blank" rel="noreferrer"><code>{ctx.cfg.reactive}</code></a>
           </dd>
           <dt>Code and tests</dt>
           <dd>
@@ -74,9 +75,16 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
       </section>
 
       <section className="panel">
-        <h2>Every branch, run on testnet</h2>
+        <h2>{NET === "mainnet" ? "Every branch, run on mainnet with real USDC" : "Every branch, run on testnet"}</h2>
+        <p className="muted small">
+          {NET === "mainnet" ? (
+            <>v3, real money: escrow on Base, automation on Reactive mainnet, jobs paid in Circle USDC. The full v2 testnet record is on <a href={netHref("testnet", "#/judge")}>the testnet page</a>.</>
+          ) : (
+            hasMainnet && <>v2 on testnet. The v3 contracts (USDC jobs) also run on mainnet: <a href={netHref("mainnet", "#/judge")}>Base + Reactive mainnet runs</a>.</>
+          )}
+        </p>
         <p className="muted">
-          Origin is the last human transaction. After it, nobody acts: the Lasna <code>react()</code> transaction requests the
+          Origin is the last human transaction. After it, nobody acts: the {ctx.rName} <code>react()</code> transaction requests the
           callback and the callback settles the job. The status column is read live from the escrow.
         </p>
         {!data && <p className="muted">Loading runs…</p>}
@@ -89,7 +97,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
                   <th>Branch</th>
                   <th>Job</th>
                   <th>Origin</th>
-                  <th>Lasna react()</th>
+                  <th>{ctx.rName} react()</th>
                   <th>Callback</th>
                   <th>Timing</th>
                   <th>Status now</th>
@@ -106,7 +114,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
                       </td>
                       <td><a href={`#/job/${r.job}`}>#{r.job}</a></td>
                       <td>{tx(d, r.origin)}</td>
-                      <td>{tx(5318007, r.react)}</td>
+                      <td>{tx(ctx.rChainId, r.react)}</td>
                       <td>
                         {tx(d, r.callback)}
                         {r.extra?.map((x) => (
@@ -114,7 +122,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
                         ))}
                       </td>
                       <td>{r.latency ?? "–"}</td>
-                      <td>{j ? `${j.status}, ${formatEther(j.amount)} ${ctx.destChain.nativeCurrency.symbol}` : "…"}</td>
+                      <td>{j ? `${j.status}, ${fmtMoney(j.amount, j.money)}` : "…"}</td>
                     </tr>
                   );
                 })}
@@ -122,7 +130,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
             </table>
           </div>
         )}
-        {data?.updated && <p className="muted small">Recorded {data.updated}. Jobs #5 to #7 were created while the reactive contract was out of lREACT and settle through <code>fallbackSettle()</code>; jobs #9 and #10 ran during that outage and the pair was rerun cleanly as #11 and #12; the first deployment's runs and the full story are in <a href="https://github.com/nguyenkhangph/worklatch/blob/main/TRANSACTIONS.md" target="_blank" rel="noreferrer">TRANSACTIONS.md</a>.</p>}
+        {data?.updated && NET === "testnet" && <p className="muted small">Recorded {data.updated}. Jobs #5 to #7 were created while the reactive contract was out of lREACT and settle through <code>fallbackSettle()</code>; jobs #9 and #10 ran during that outage and the pair was rerun cleanly as #11 and #12; the first deployment's runs and the full story are in <a href="https://github.com/nguyenkhangph/worklatch/blob/main/TRANSACTIONS.md" target="_blank" rel="noreferrer">TRANSACTIONS.md</a>.</p>}
       </section>
 
       <section className="panel">

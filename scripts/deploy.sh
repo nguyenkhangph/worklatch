@@ -8,8 +8,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
-[ -f .env ] || { echo "Copy .env.example to .env first"; exit 1; }
-set -a; source .env; set +a
+ENV_FILE=${ENV_FILE:-.env}               # .env.mainnet for the Base + Reactive mainnet deployment
+CONFIG_OUT=${CONFIG_OUT:-web/public/config.json}
+[ -f "$ENV_FILE" ] || { echo "Copy .env.example to $ENV_FILE first"; exit 1; }
+set -a; source "$ENV_FILE"; set +a
 
 SYSTEM=0x8888888888888888888888888888888888888888
 SOLC_FLAG=${SOLC_PATH:+--use $SOLC_PATH}
@@ -20,7 +22,7 @@ OUT=$(forge script script/Deploy.s.sol:DeployEscrow --rpc-url "$DEST_RPC" --broa
 ESCROW_ADDRESS=$(echo "$OUT" | grep -oE 'WorkLatchEscrow: 0x[0-9a-fA-F]{40}' | awk '{print $2}')
 echo "    escrow   = $ESCROW_ADDRESS"
 
-echo "==> [2/5] Deploy WorkLatchReactive on Lasna"
+echo "==> [2/5] Deploy WorkLatchReactive on Reactive ($LASNA_RPC)"
 OUT=$(ESCROW_ADDRESS=$ESCROW_ADDRESS forge script script/Deploy.s.sol:DeployReactive --rpc-url "$LASNA_RPC" --broadcast $SOLC_FLAG 2>&1) || { echo "$OUT"; exit 1; }
 REACTIVE_ADDRESS=$(echo "$OUT" | grep -oE 'WorkLatchReactive: 0x[0-9a-fA-F]{40}' | awk '{print $2}')
 echo "    reactive = $REACTIVE_ADDRESS"
@@ -39,14 +41,18 @@ echo "    reactive debt = $(cast call $SYSTEM 'debt(address)(uint256)' $REACTIVE
 echo "    escrow debt   = $(cast call $CALLBACK_PROXY 'debt(address)(uint256)' $ESCROW_ADDRESS --rpc-url $DEST_RPC)"
 
 echo "==> [5/5] Save addresses"
-sed -i.bak -e "s|^ESCROW_ADDRESS=.*|ESCROW_ADDRESS=$ESCROW_ADDRESS|" -e "s|^REACTIVE_ADDRESS=.*|REACTIVE_ADDRESS=$REACTIVE_ADDRESS|" .env && rm -f .env.bak
-cat > web/public/config.json <<JSON
+RCID=$(cast chain-id --rpc-url "$LASNA_RPC")
+[ "$RCID" != 5318007 ] && REACTIVE_CHAIN_JSON=",
+  \"reactiveChainId\": $RCID${USDC:+,
+  \"usdc\": \"$USDC\"}"
+sed -i.bak -e "s|^ESCROW_ADDRESS=.*|ESCROW_ADDRESS=$ESCROW_ADDRESS|" -e "s|^REACTIVE_ADDRESS=.*|REACTIVE_ADDRESS=$REACTIVE_ADDRESS|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+cat > "$CONFIG_OUT" <<JSON
 {
   "destChainId": $DEST_CHAIN_ID,
   "destRpc": "$DEST_RPC",
   "escrow": "$ESCROW_ADDRESS",
   "lasnaRpc": "$LASNA_RPC",
-  "reactive": "$REACTIVE_ADDRESS"
+  "reactive": "$REACTIVE_ADDRESS"${REACTIVE_CHAIN_JSON:-}
 }
 JSON
 echo "Done. Next: scripts/demo.sh, or cd web && npm run dev"

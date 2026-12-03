@@ -52,6 +52,17 @@ Each `react()` transaction is confirmed by `rnk_getCallBackLogs` at its Lasna bl
 
 Every settled job also has a printable receipt (`worklatch.xyz/#/receipt/<id>`, e.g. [job #8](https://worklatch.xyz/#/receipt/8)) with the terms, the delivered file hash, how it settled and every transaction, plus a drop-zone to check a received file against the delivered hash. Every job page in the web app shows the same chain for that job, live: the Sepolia transaction for each step, the Lasna `react()` transaction that handled it, the callback transaction, and the `rnk_getCallBackLogs` check.
 
+## v3: USDC jobs, for mainnet
+
+The contracts in this repo are v3 (the v2 deployment above is tag [`v2`](https://github.com/nguyenkhangph/worklatch/tree/v2)). A freelancer can now price a job in an ERC-20, in practice Circle USDC, with `createJobWithToken(client, token, amount, …)`; the client approves the escrow and calls the same `fund()`. Everything else is unchanged: the escrow emits the same events with the same layout, so the same `WorkLatchReactive` drives ETH and USDC jobs alike.
+
+- Token escrow is accounted per token (`lockedToken`) and never mixes with the ETH that pays callback fees, so `pay()` still cannot touch a client's money.
+- `fund()` checks the balance actually received, so fee-on-transfer tokens are refused instead of under-funding a job.
+- A payout the token refuses (a USDC-blacklisted address, say) is credited to `owedToken` instead of reverting, so a Reactive callback can never get stuck on one recipient; the recipient pulls it later with `withdrawToken()`.
+- Tokens that return nothing from `transfer` (USDT-style) work too.
+
+`scripts/mainnet.sh` deploys v3 on **Base mainnet + Reactive mainnet** (callback proxy `0xCc780DdE…4a068`, Base USDC `0x833589fC…02913`) and runs every branch with 1 USDC per job. The web app has a network switch (`?net=mainnet`) that appears once those contracts are live.
+
 ## How it works
 
 ```
@@ -101,8 +112,10 @@ We raised `CALLBACK_GAS_LIMIT` to 1 000 000 (fees are charged on gas used, not t
 ### 1. Tests
 
 ```bash
-cd contracts && forge test     # 59 unit and fuzz tests + 4 invariants, also run in CI on every push
+cd contracts && forge test     # 73 unit and fuzz tests + 4 invariants, also run in CI on every push
 ```
+
+`test/Token.t.sol` runs the v3 USDC paths (14 tests: every branch paid in a 6-decimal token, fee-on-transfer refused, missing allowance, blacklisted recipient then `withdrawToken`, no-return-value tokens, mixed ETH and USDC jobs pending together, split conservation fuzz). It inherits the ETH suite, so Foundry also re-runs the 57 ETH tests against the same harness and prints 131 passes.
 
 `test/Invariant.t.sol` throws random sequences at the escrow (create, fund, submit, approve, revisions, dispute, agreed splits, concessions, Reactive callbacks at any time and any number of times, fallbacks, proxy fee collection, clock jumps up to 40 days) and checks after every call that escrowed and owed money is fully backed, `totalLocked` equals the sum of open jobs, every wei that came in is either locked or was settled exactly once, and a settled job never changes again.
 
@@ -143,10 +156,11 @@ cd web && npm run build            # deploy web/dist anywhere static (Vercel, Gi
 ```
 contracts/src/WorkLatchEscrow.sol     destination: escrow, deadlines, callback entry points
 contracts/src/WorkLatchReactive.sol   Lasna: subscriptions, Cron on/off, callback requests
-contracts/test/                       Foundry unit, fuzz and invariant tests + mock system contract
+contracts/test/                       Foundry unit, fuzz and invariant tests + mock system contract and mock USDC
 contracts/script/Deploy.s.sol         forge deploy scripts
 scripts/deploy.sh, demo.sh, proof.sh  testnet deploy, end-to-end demo, proof table with cast
 scripts/judge-run.sh                  runs every remaining branch + source verification
+scripts/mainnet.sh                    v3 on Base + Reactive mainnet: deploy, every branch with 1 USDC, verify
 .github/workflows/ci.yml              forge build + test and web build on every push
 scripts/local-devnet.mjs              local two-chain rehearsal
 web/                                  Vite + React + viem + three.js app
@@ -157,7 +171,7 @@ Reactive library: `contracts/lib/reactive-lib-omni`, vendored from [Reactive-Net
 ## Limits, stated plainly
 
 - No arbitration. A dispute locks the funds until the two sides agree a split (`proposeSplit` + `acceptSplit`) or one side gives in. That is deliberate: an arbiter would need an oracle or a person, which breaks "set it and forget it".
-- Native ETH only, one milestone per job.
+- One currency per job: ETH or one ERC-20 such as USDC (fee-on-transfer tokens are refused). One milestone per job.
 - The live testnet demo caps both windows at 5 minutes in the web form. While any job is pending the reactive contract listens to Cron10, and each tick is billed (about 0.05 lREACT per minute on Lasna), so a job left open for days would drain the demo budget. A production deployment would use Cron100 or Cron1000 and a funded reserve.
 - If Reactive is down or out of funds, `fallbackSettle()` lets anyone apply the same rule by hand one day after the deadline (button on the job page). Jobs #5 to #7 on v2 use it.
 - Testnet only, not audited.
