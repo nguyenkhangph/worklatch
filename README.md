@@ -54,7 +54,7 @@ Every settled job also has a printable receipt (`worklatch.xyz/#/receipt/<id>`, 
 
 ## v3: USDC jobs, for mainnet
 
-The contracts in this repo are v3 (the v2 deployment above is tag [`v2`](https://github.com/nguyenkhangph/worklatch/tree/v2)). A freelancer can now price a job in an ERC-20, in practice Circle USDC, with `createJobWithToken(client, token, amount, …)`; the client approves the escrow and calls the same `fund()`. Everything else is unchanged: the escrow emits the same events with the same layout, so the same `WorkLatchReactive` drives ETH and USDC jobs alike.
+The contracts in this repo are v3 (the v2 deployment above is commit [`6b7f525`](https://github.com/nguyenkhangph/worklatch/tree/6b7f5254e1d022721ae6404b1056c164aa476514)). A freelancer can now price a job in an ERC-20, in practice Circle USDC, with `createJobWithToken(client, token, amount, …)`; the client approves the escrow and calls the same `fund()`. Everything else is unchanged: the escrow emits the same events with the same layout, so the same `WorkLatchReactive` drives ETH and USDC jobs alike.
 
 - Token escrow is accounted per token (`lockedToken`) and never mixes with the ETH that pays callback fees, so `pay()` still cannot touch a client's money.
 - `fund()` checks the balance actually received, so fee-on-transfer tokens are refused instead of under-funding a job.
