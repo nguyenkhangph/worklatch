@@ -26,8 +26,10 @@ Escrow on Base (8453) and reactive contract on Reactive mainnet (1597), both at 
 | 4 | | release() callback, 63 s after resubmit | Base | [`0x0b50c629913c12e89ec563ea29ba0bc7f2ab598d72fe0389c07221d2b3d05e32`](https://basescan.org/tx/0x0b50c629913c12e89ec563ea29ba0bc7f2ab598d72fe0389c07221d2b3d05e32) |
 | 5 | dispute | dispute | Base | [`0x1b4cfef70c63d9ff98d1857c67df8975d14943c9c3f4b5c805879f20d4479063`](https://basescan.org/tx/0x1b4cfef70c63d9ff98d1857c67df8975d14943c9c3f4b5c805879f20d4479063) |
 | 5 | | Reactive stops watching | Reactive | `Unwatched` in block 11297197 |
+| 5 | | proposeSplit 50/50 (freelancer) | Base | [`0x2eaf134e6236444dc892907749ddd576de3600e5b6b3210cf400eb2be86708fe`](https://basescan.org/tx/0x2eaf134e6236444dc892907749ddd576de3600e5b6b3210cf400eb2be86708fe) |
+| 5 | | acceptSplit (client): 0.5 USDC each | Base | [`0x16e68a0c121cd28d7ccc4d2f0b88e8510aeebde274d898ba706cd26b2e3c00e1`](https://basescan.org/tx/0x16e68a0c121cd28d7ccc4d2f0b88e8510aeebde274d898ba706cd26b2e3c00e1) |
 
-Reactive reserve used for the whole run: 0.51 REACT. Job #5 stays Disputed with 1 USDC locked, which is the point of the branch: no `JobReleased` after the review window.
+Reactive reserve used for the whole run: 0.51 REACT. Job #5 got no `JobReleased` after its review window (the point of the dispute branch); about seven minutes later the two sides agreed a 50/50 split on-chain, with no arbiter.
 
 ## v2 contracts (testnet)
 
