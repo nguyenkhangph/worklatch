@@ -62,21 +62,21 @@
   },
   {
    "branch": "parallel",
-   "job": 9,
-   "what": "two jobs pending at once, refunded",
-   "origin": "0xc5792b613331a0439e9ccd61ba50b3dd419001a393dd0d8d7165c175687353aa",
-   "react": "0xb7bc283a51b229c4174bda68b7af2132cfaf0a0fb8016a7b9166862a06b15715",
-   "callback": "0x2ffd3f4caf09212233bdf29386011b8c12112b066e4e4dcefea23761e49802c2",
-   "latency": "72 s after fund"
+   "job": 11,
+   "what": "two jobs pending at once, refunded (clean rerun)",
+   "origin": "0x7b37022e666708c7b0f35864692265870e842a50be111b2161bb62492261f40c",
+   "react": "0x0962d7e3e114e71e86b26e4112a8edff9265eeb49d708d038e4eecb58f70471f",
+   "callback": "0xd8b0b6cc3374d7b5be54e80b9539c8b6fc403b6b9f55849b2667c17b78cd3b08",
+   "latency": "84 s after fund (60 s window + 24 s)"
   },
   {
    "branch": "parallel",
-   "job": 10,
-   "what": "second of the pair; delayed while Reactive was out of lREACT",
-   "origin": "0xdc48989fb007d959f4596bb2d5f107d9b919201343178aa79f66258633f61122",
-   "react": "0xfede0a0c112fd420d769e6335885add1dcb63c2566887fa90894ac2785065c87",
-   "callback": "0x4a9c91e76356b41f8119270f880820356272ce04132daae144e28c319cc5904c",
-   "latency": "540 s after fund (paused)"
+   "job": 12,
+   "what": "second of the pair",
+   "origin": "0xeaa7abed04674dc909f093ccee62419c953a6058bba5e259703b50502a73f3fd",
+   "react": "0xfde7445657f6c6dd17cda5e9be6310b94a7a2a8f640ca7b7c8c40d99e91ddd86",
+   "callback": "0x52d7159f23ad4117fae03086d8e4f8d134fc141ac016225ea8a7d27d53a88860",
+   "latency": "72 s after fund (60 s window + 12 s)"
   }
  ]
 }

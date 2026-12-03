@@ -122,7 +122,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
             </table>
           </div>
         )}
-        {data?.updated && <p className="muted small">Recorded {data.updated}. Jobs #5 to #7 were created while the reactive contract was out of lREACT and settle through <code>fallbackSettle()</code>; the first deployment's runs and the full story are in <a href="https://github.com/nguyenkhangph/worklatch/blob/main/TRANSACTIONS.md" target="_blank" rel="noreferrer">TRANSACTIONS.md</a>.</p>}
+        {data?.updated && <p className="muted small">Recorded {data.updated}. Jobs #5 to #7 were created while the reactive contract was out of lREACT and settle through <code>fallbackSettle()</code>; jobs #9 and #10 ran during that outage and the pair was rerun cleanly as #11 and #12; the first deployment's runs and the full story are in <a href="https://github.com/nguyenkhangph/worklatch/blob/main/TRANSACTIONS.md" target="_blank" rel="noreferrer">TRANSACTIONS.md</a>.</p>}
       </section>
 
       <section className="panel">
