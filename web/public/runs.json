@@ -29,17 +29,54 @@
    "latency": "84 s after fund (60 s window + 24 s)"
   },
   {
+   "branch": "revision",
+   "job": 8,
+   "what": "client asks for changes, freelancer resubmits, client silent",
+   "origin": "0x1560403ef8c19d3023cb0c71754d4c4857d168bfee6ecce150433577108f08f5",
+   "react": "0x516b4facec18a43b989ea73d1240455134376ebf3070fcac352851a26c5d8a7d",
+   "callback": "0xdb9a88661f2e93454d3a20abacb0cb91bdf0b35bc32b69e50c1631b4babd6188",
+   "extra": [
+    {
+     "label": "requestRevision:",
+     "tx": "0x8c503156c2fd2b942502788565dc80df4ad28ac1443764c2796354d61becccfd"
+    }
+   ],
+   "latency": "72 s after resubmit (60 s window + 12 s)"
+  },
+  {
    "branch": "dispute + split",
    "job": 4,
    "what": "client disputes, nothing auto-paid; both agree 50/50",
    "origin": "0x274d8ad9329bd1a03aa97b38174d9f1a486854bc388e9016b336d0771c165f1a",
    "extra": [
     {
+     "label": "proposeSplit:",
+     "tx": "0x897bf6c81c18c1426094b97a11848ddb1e0f8746f3c63dcdff167d1fd847884b"
+    },
+    {
      "label": "acceptSplit:",
      "tx": "0x9e01ceb5fedcddb25e5b540b9c74ffc5515e65c3479d60984dc339403849500e"
     }
    ],
    "latency": "still locked after the window, then split"
+  },
+  {
+   "branch": "parallel",
+   "job": 9,
+   "what": "two jobs pending at once, refunded",
+   "origin": "0xc5792b613331a0439e9ccd61ba50b3dd419001a393dd0d8d7165c175687353aa",
+   "react": "0xb7bc283a51b229c4174bda68b7af2132cfaf0a0fb8016a7b9166862a06b15715",
+   "callback": "0x2ffd3f4caf09212233bdf29386011b8c12112b066e4e4dcefea23761e49802c2",
+   "latency": "72 s after fund"
+  },
+  {
+   "branch": "parallel",
+   "job": 10,
+   "what": "second of the pair; delayed while Reactive was out of lREACT",
+   "origin": "0xdc48989fb007d959f4596bb2d5f107d9b919201343178aa79f66258633f61122",
+   "react": "0xfede0a0c112fd420d769e6335885add1dcb63c2566887fa90894ac2785065c87",
+   "callback": "0x4a9c91e76356b41f8119270f880820356272ce04132daae144e28c319cc5904c",
+   "latency": "540 s after fund (paused)"
   }
  ]
 }

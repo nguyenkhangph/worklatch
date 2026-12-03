@@ -122,7 +122,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
             </table>
           </div>
         )}
-        {data?.updated && <p className="muted small">Recorded {data.updated}.</p>}
+        {data?.updated && <p className="muted small">Recorded {data.updated}. Jobs #5 to #7 were created while the reactive contract was out of lREACT and settle through <code>fallbackSettle()</code>; the first deployment's runs and the full story are in <a href="https://github.com/nguyenkhangph/worklatch/blob/main/TRANSACTIONS.md" target="_blank" rel="noreferrer">TRANSACTIONS.md</a>.</p>}
       </section>
 
       <section className="panel">
@@ -130,6 +130,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
         <ul className="pointers">
           <li><code>WorkLatchReactive.react()</code>: mirrors escrow events into a watch list, subscribes Cron only while something is pending, at most 8 jobs per tick, retries up to 10 times.</li>
           <li><code>WorkLatchEscrow.release()</code> / <code>refund()</code>: only the callback proxy with our reactive contract as sender; anything not due is ignored, so early or duplicate callbacks are harmless.</li>
+          <li><code>requestRevision()</code> and <code>proposeSplit()</code> / <code>acceptSplit()</code>: the client can ask for changes twice without disputing (Reactive re-arms the refund timer from the new deadline), and a dispute can end with a split both sides sign. Job #8 and job #4 above.</li>
           <li><code>fallbackSettle()</code>: if Reactive were down for a day past a deadline, anyone can apply the same rule. The job page shows the button when it becomes available.</li>
           <li><code>test/Invariant.t.sol</code>: random sequences of actions, callbacks and clock jumps; escrowed money stays fully backed and every job settles at most once.</li>
         </ul>
