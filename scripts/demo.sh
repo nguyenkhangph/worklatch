@@ -66,8 +66,22 @@ if [ "$BRANCH" = dispute ]; then
     --rpc-url "$DEST_RPC" --private-key "$CLIENT_PRIVATE_KEY" --json | txh)
   echo "dispute tx $ORIGIN_TX. Waiting past the review window to show nothing is paid..."
   sleep $((REVIEW + 30))
-  cast call "$ESCROW_ADDRESS" "getJob(uint256)((address,address,uint256,uint64,uint64,uint64,uint64,uint8,bytes32,bytes32))" "$JOB" --rpc-url "$DEST_RPC"
-  echo "status 5 = Disputed: funds locked, no auto-pay."
+  ST=$(cast call "$ESCROW_ADDRESS" "getJob(uint256)((address,address,uint256,uint64,uint64,uint64,uint64,uint8,bytes32,bytes32))" "$JOB" --rpc-url "$DEST_RPC" | tr -d '()' | awk -F', ' '{print $8}')
+  echo "status after the review window: $ST (5 = Disputed). Funds locked, Reactive paid nothing."
+  [ "$ST" = 5 ] || { echo "Unexpected status"; exit 1; }
+  RELEASED=$(getlogs "$DEST_RPC" "$ESCROW_ADDRESS" "$DEST_FROM" "JobReleased(uint256,address,uint256,uint256,uint8)" "$JOB_HEX" | jq length)
+  echo "JobReleased events for this job: $RELEASED"
+  SETTLE_TX=""
+  if [ "${DISPUTE_SETTLE:-freelancer}" = freelancer ]; then
+    say "Freelancer concedes: refundDisputed (client gets the money back, no arbiter needed)"
+    SETTLE_TX=$(cast send "$ESCROW_ADDRESS" "refundDisputed(uint256)" "$JOB" \
+      --rpc-url "$DEST_RPC" --private-key "$PRIVATE_KEY" --json | txh)
+    echo "refundDisputed tx $SETTLE_TX"
+  fi
+  if [ -n "${PROOF_OUT:-}" ]; then
+    printf '| dispute | %s | dispute `%s` | none: %s JobReleased after review window (status 5) | %s | %s |\n' \
+      "$JOB" "$ORIGIN_TX" "$RELEASED" "${SETTLE_TX:+refundDisputed \`$SETTLE_TX\`}" "-" >> "$PROOF_OUT"
+  fi
   exit 0
 fi
 
@@ -95,3 +109,12 @@ printf '| step | chain | tx |\n|---|---|---|\n'
 printf '| origin | %s | %s |\n' "$DEST_CHAIN_ID" "$ORIGIN_TX"
 printf '| react() + requestCallbackV_1_0 | 5318007 | %s |\n' "$REACT_TX"
 printf '| destination callback | %s | %s |\n' "$DEST_CHAIN_ID" "$CB_TX"
+
+O_BLK=$(cast receipt "$ORIGIN_TX" blockNumber --rpc-url "$DEST_RPC")
+C_BLK=$(cast receipt "$CB_TX" blockNumber --rpc-url "$DEST_RPC")
+O_TS=$(cast block "$O_BLK" timestamp --rpc-url "$DEST_RPC"); C_TS=$(cast block "$C_BLK" timestamp --rpc-url "$DEST_RPC")
+case $BRANCH in refund) DUE_NOTE="after fund (incl. ${DELIVER}s deliver window)";; approve) DUE_NOTE="after approve";; *) DUE_NOTE="after submit (incl. ${REVIEW}s review window)";; esac
+echo "origin -> callback: $((C_TS - O_TS)) s ($DUE_NOTE)"
+if [ -n "${PROOF_OUT:-}" ]; then
+  printf '| %s | %s | `%s` | `%s` | `%s` | %s s %s |\n' "$BRANCH" "$JOB" "$ORIGIN_TX" "$REACT_TX" "$CB_TX" "$((C_TS - O_TS))" "$DUE_NOTE" >> "$PROOF_OUT"
+fi
