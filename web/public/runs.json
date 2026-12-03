@@ -1,13 +1,64 @@
 {
-  "updated": "",
-  "runs": [
+ "updated": "2026-12-03 (Sepolia + Lasna)",
+ "runs": [
+  {
+   "branch": "silent",
+   "job": 1,
+   "what": "client says nothing; Cron pays after the review window",
+   "origin": "0x4e3657591ec4d2be787827c342445d4f174fc81f4638080195415032743cc067",
+   "react": "0x89853c808c7af0e429f16b38202e4287214a1bd29976c7163c1e578c7ade1e8f",
+   "callback": "0x1695b8fbd793bde18ce4e0fdc24e748e52f3d88592fb8d0fea92d1c0de09fd29",
+   "latency": "72 s after submit (60 s window + 12 s)"
+  },
+  {
+   "branch": "approve",
+   "job": 2,
+   "what": "client approves; paid in the next block",
+   "origin": "0xafaf5306be7df1be0e03b9918a097cf651123767e5598653ea78ff3469c2fa14",
+   "react": "0x487183d9e800e946c1cca605d085e859c273c304508e8fa2fbd32ea68aa12335",
+   "callback": "0x69b6c89a076b1815f69e98e0b152d09e7cebd9fb5a71c056135591f732e2f52a",
+   "latency": "12 s after approve"
+  },
+  {
+   "branch": "refund",
+   "job": 3,
+   "what": "no delivery; Cron refunds the client",
+   "origin": "0xaa80e018634343a28ea7507a6441f5b0b1cd1d21ab2f41cb6e5fbfe7cc207e82",
+   "react": "0x69d1ef35d92ba3572836281dc9e4b66fdb971a587465cc18a3c67fb04c9d8d5e",
+   "callback": "0xac6919f4e84f3a01495389f344d5e8081c7e6b1c47a1fed3874b064cee083c46",
+   "latency": "84 s after fund (60 s window + 24 s)"
+  },
+  {
+   "branch": "dispute",
+   "job": 4,
+   "what": "client disputes; Reactive stops watching, nothing paid",
+   "origin": "0x789db9d14d5c073fe7e60caec0a685e3328b20f5fe0b0d2299c9af3390f7ec0b",
+   "react": "0x2fcd6e58614aca7b26ee52925efec2feec144448fe02790b771a8ef99edbf758",
+   "extra": [
     {
-      "branch": "silent",
-      "job": 1,
-      "what": "client says nothing; Cron pays after the review window",
-      "origin": "0x4e3657591ec4d2be787827c342445d4f174fc81f4638080195415032743cc067",
-      "react": "0x89853c808c7af0e429f16b38202e4287214a1bd29976c7163c1e578c7ade1e8f",
-      "callback": "0x1695b8fbd793bde18ce4e0fdc24e748e52f3d88592fb8d0fea92d1c0de09fd29"
+     "label": "freelancer concedes:",
+     "tx": "0xd562c835a8388890d5791850c4b256fc0f16ba3a0b14cd4c5c3514a2519479d1"
     }
-  ]
+   ],
+   "latency": "still locked after window"
+  },
+  {
+   "branch": "parallel",
+   "job": 5,
+   "what": "two jobs pending at once, both refunded",
+   "origin": "0x8bd8608e7fb4eaaa9da552c989270d462bbf6cf02b37bc735029d2933c48ccc8",
+   "react": "0x74837067befa007778ef06fc82258b8d87c9c25bb26132a3fc8355dcf4380a62",
+   "callback": "0x1e60fcf7ba483681258b47cbf8932096bfa96a7909a82bb9dba26b3cc2e2e272",
+   "latency": "12 s after deadline"
+  },
+  {
+   "branch": "parallel",
+   "job": 6,
+   "what": "second of the pair",
+   "origin": "0xb0d2ff6567e7a2229b2874dca046c5ca8fc28abee4ba73a0eacbd56bf7082379",
+   "react": "0xcbb601b4ab57ff2c708dfe7c8b3e5baec0e4ca57bad7f478f1c7e70a2457d7f8",
+   "callback": "0xc399eebb1cb31376e012766bc3f1c81415160a5da8a576577b2c4f18553218fb",
+   "latency": "12 s after deadline"
+  }
+ ]
 }

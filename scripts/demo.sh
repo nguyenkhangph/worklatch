@@ -112,7 +112,7 @@ printf '| destination callback | %s | %s |\n' "$DEST_CHAIN_ID" "$CB_TX"
 
 O_BLK=$(cast receipt "$ORIGIN_TX" blockNumber --rpc-url "$DEST_RPC")
 C_BLK=$(cast receipt "$CB_TX" blockNumber --rpc-url "$DEST_RPC")
-O_TS=$(cast block "$O_BLK" timestamp --rpc-url "$DEST_RPC"); C_TS=$(cast block "$C_BLK" timestamp --rpc-url "$DEST_RPC")
+O_TS=$(cast block "$O_BLK" -f timestamp --rpc-url "$DEST_RPC"); C_TS=$(cast block "$C_BLK" -f timestamp --rpc-url "$DEST_RPC")
 case $BRANCH in refund) DUE_NOTE="after fund (incl. ${DELIVER}s deliver window)";; approve) DUE_NOTE="after approve";; *) DUE_NOTE="after submit (incl. ${REVIEW}s review window)";; esac
 echo "origin -> callback: $((C_TS - O_TS)) s ($DUE_NOTE)"
 if [ -n "${PROOF_OUT:-}" ]; then

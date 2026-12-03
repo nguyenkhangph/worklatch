@@ -35,7 +35,7 @@ for b in approve refund dispute; do
   BRANCH=$b ./scripts/demo.sh || FAILED+=("$b")
 done
 
-say "Two jobs at once: both miss the deadline, one Cron tick refunds both"
+say "Two jobs at once: both miss the deadline, Cron refunds both"
 AMT=$(cast to-wei 0.001)
 DEST_FROM=$(cast block-number --rpc-url "$DEST_RPC")
 JOBS=()
@@ -47,22 +47,22 @@ for i in 1 2; do
   echo "job #$J funded"
 done
 T0=$(cast keccak "JobRefunded(uint256,address,uint256,bool)")
-START=$(date +%s); declare -A CBT
-while [ ${#CBT[@]} -lt 2 ] && [ $(( $(date +%s) - START )) -lt 480 ]; do
+START=$(date +%s); declare -A CBT=(); DONE=0
+while [ $DONE -lt 2 ] && [ $(( $(date +%s) - START )) -lt 480 ]; do
   sleep 6; printf '.'
   for J in "${JOBS[@]}"; do
     [ -n "${CBT[$J]:-}" ] && continue
     H=$(cast to-uint256 "$J")
     T=$(cast rpc --rpc-url "$DEST_RPC" eth_getLogs "{\"address\":\"$ESCROW_ADDRESS\",\"fromBlock\":\"$(printf '0x%x' "$DEST_FROM")\",\"toBlock\":\"latest\",\"topics\":[\"$T0\",\"$H\"]}" 2>/dev/null | jq -r '.[0].transactionHash // empty')
-    [ -n "$T" ] && CBT[$J]=$T
+    [ -n "$T" ] && { CBT[$J]=$T; DONE=$((DONE+1)); }
   done
 done
 echo
 for J in "${JOBS[@]}"; do
   echo "job #$J refund tx ${CBT[$J]:-TIMEOUT}"
-  printf '| parallel refund | %s | fund | (see Reactscan) | `%s` | both refunded by Cron |\n' "$J" "${CBT[$J]:-timeout}" >> "$PROOF_OUT"
+  printf '| parallel refund | %s | fund | (see Reactscan) | `%s` | refunded by Cron |\n' "$J" "${CBT[$J]:-timeout}" >> "$PROOF_OUT"
 done
-[ ${#CBT[@]} -lt 2 ] && FAILED+=("parallel")
+[ $DONE -lt 2 ] && FAILED+=("parallel")
 
 if [ -z "${SKIP_VERIFY:-}" ]; then
   say "Verify source code (Sourcify for both, Blockscout for Sepolia)"

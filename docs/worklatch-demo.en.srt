@@ -1,0 +1,185 @@
+1
+00:00:00,200 --> 00:00:02,900
+Your client stopped replying. You still
+get paid.
+
+2
+00:00:03,250 --> 00:00:05,551
+The money locks the moment it's funded.
+
+3
+00:00:05,551 --> 00:00:09,800
+When the review window runs out, Reactive
+opens the latch, and pays you.
+
+4
+00:00:10,200 --> 00:00:13,350
+However the job ends, it settles itself.
+
+5
+00:00:13,700 --> 00:00:16,850
+Three transactions. Two chains. Zero
+clicks.
+
+6
+00:00:17,350 --> 00:00:20,600
+WorkLatch. Set it, and forget it.
+
+7
+00:00:21,500 --> 00:00:24,635
+Freelancers finish the work, then chase
+the payment.
+
+8
+00:00:24,635 --> 00:00:26,142
+Platforms hold the money,
+
+9
+00:00:26,142 --> 00:00:29,760
+and most crypto escrows still need someone
+to click release.
+
+10
+00:00:30,900 --> 00:00:34,917
+With WorkLatch, the freelancer creates a
+job and sends one link.
+
+11
+00:00:34,917 --> 00:00:36,486
+The client funds it once.
+
+12
+00:00:36,486 --> 00:00:39,121
+The freelancer submits a hash of the file,
+
+13
+00:00:39,121 --> 00:00:41,820
+so both sides can prove what was
+delivered.
+
+14
+00:00:43,400 --> 00:00:44,847
+If the client approves,
+
+15
+00:00:44,847 --> 00:00:49,250
+Reactive sees the event on Sepolia and
+pays the freelancer in seconds.
+
+16
+00:00:51,900 --> 00:00:55,273
+If the client stays silent, nothing
+happens on chain.
+
+17
+00:00:55,273 --> 00:00:59,600
+Reactive's Cron heartbeat notices the
+deadline, and pays out anyway.
+
+18
+00:01:00,900 --> 00:01:04,131
+A dispute inside the review window blocks
+the payment.
+
+19
+00:01:04,131 --> 00:01:08,320
+There is no arbiter, so the funds stay
+locked until one side gives in.
+
+20
+00:01:09,900 --> 00:01:14,190
+And if the work never arrives, the client
+gets the money back. Automatically.
+
+21
+00:01:18,000 --> 00:01:22,415
+Under the hood, there are two contracts.
+The escrow lives on Sepolia.
+
+22
+00:01:22,415 --> 00:01:25,999
+The reactive contract on Lasna mirrors
+every funded job,
+
+23
+00:01:25,999 --> 00:01:29,710
+listens to the Cron heartbeat only while a
+job is pending,
+
+24
+00:01:29,710 --> 00:01:33,550
+and sends release or refund back through
+the callback proxy.
+
+25
+00:01:34,900 --> 00:01:37,908
+The escrow never trusts the automation
+blindly.
+
+26
+00:01:37,908 --> 00:01:42,195
+Every callback checks the proxy, the
+sender, the clock and the job,
+
+27
+00:01:42,195 --> 00:01:45,202
+so an early or duplicate callback does
+nothing.
+
+28
+00:01:45,202 --> 00:01:48,530
+And callback fees can never touch a
+client's escrow.
+
+29
+00:01:50,000 --> 00:01:51,633
+Here it is, running live.
+
+30
+00:01:51,633 --> 00:01:55,619
+Job one was funded and delivered, then the
+client went quiet.
+
+31
+00:01:55,619 --> 00:01:59,474
+On Lasna, a Cron tick ran react and
+requested one callback.
+
+32
+00:01:59,474 --> 00:02:04,570
+Reactscan shows it confirmed on Sepolia,
+where the escrow paid the freelancer.
+
+33
+00:02:09,900 --> 00:02:12,494
+Our first deployment taught us something.
+
+34
+00:02:12,494 --> 00:02:13,949
+Every callback arrived,
+
+35
+00:02:13,949 --> 00:02:18,630
+but release ran out of gas: the proxy
+forwarded only fifty seven thousand.
+
+36
+00:02:18,630 --> 00:02:21,983
+We raised the limit, added a test that
+reproduces it,
+
+37
+00:02:21,983 --> 00:02:24,450
+and the next run paid on the first try.
+
+38
+00:02:25,900 --> 00:02:31,360
+Thirty one tests cover every branch,
+forged callbacks, retries and gas
+isolation.
+
+39
+00:02:33,000 --> 00:02:36,010
+WorkLatch. Send one link, and get paid
+without asking.
+
