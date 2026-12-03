@@ -665,20 +665,24 @@ function Proof({ ctx, links, error }: { ctx: Ctx; links: Link[]; error?: string 
 
 // ----------------------------------------------------------------- health
 
+const reservesAbi = [{ type: "function", name: "reserves", stateMutability: "view", inputs: [{ name: "", type: "address" }], outputs: [{ name: "", type: "uint256" }] }] as const;
+
 function Health({ ctx }: { ctx: Ctx }) {
-  const [h, setH] = useState<{ rDebt?: bigint; eDebt?: bigint; budget?: bigint; cron?: boolean; pending?: bigint; rBal?: bigint }>({});
+  const [h, setH] = useState<{ rDebt?: bigint; eDebt?: bigint; budget?: bigint; cron?: boolean; pending?: bigint; rBal?: bigint; rRes?: bigint }>({});
   useEffect(() => {
     if (isZero(ctx.cfg.escrow)) return;
     const load = async () => {
-      const [rDebt, cron, pending, rBal, eDebt, budget] = await Promise.all([
+      const [rDebt, cron, pending, rBal, eDebt, budget, rRes] = await Promise.all([
         ctx.rnk.readContract({ address: SYSTEM, abi: debtAbi, functionName: "debt", args: [ctx.cfg.reactive] }).catch(() => undefined),
         ctx.rnk.readContract({ address: ctx.cfg.reactive, abi: reactiveAbi, functionName: "cronActive" }).catch(() => undefined),
         ctx.rnk.readContract({ address: ctx.cfg.reactive, abi: reactiveAbi, functionName: "pendingCount" }).catch(() => undefined),
         ctx.rnk.getBalance({ address: ctx.cfg.reactive }).catch(() => undefined),
         ctx.dest.readContract({ address: PROXY[ctx.cfg.destChainId], abi: debtAbi, functionName: "debt", args: [ctx.cfg.escrow] }).catch(() => undefined),
         ctx.dest.readContract({ address: ctx.cfg.escrow, abi: escrowAbi, functionName: "gasBudget" }).catch(() => undefined),
+        // lREACT deposited for this contract on the Lasna system contract (what pays for react() and callbacks)
+        ctx.rnk.readContract({ address: SYSTEM, abi: reservesAbi, functionName: "reserves", args: [ctx.cfg.reactive] }).catch(() => undefined),
       ]);
-      setH({ rDebt, cron: cron as boolean, pending: pending as bigint, rBal, eDebt, budget: budget as bigint });
+      setH({ rDebt, cron: cron as boolean, pending: pending as bigint, rBal, eDebt, budget: budget as bigint, rRes: rRes as bigint | undefined });
     };
     load();
     const t = setInterval(load, 10000);
@@ -690,7 +694,7 @@ function Health({ ctx }: { ctx: Ctx }) {
     <footer className="health">
       <span className={bad ? "bad" : "ok"}>{bad ? "Debt above zero: callbacks paused until it is paid" : "No debt on either side"}</span>
       <span>
-        Reactive <Addr ctx={ctx} a={ctx.cfg.reactive} chain={5318007} />: {h.cron ? `Cron on, ${h.pending ?? 0} job(s) pending` : "Cron off, nothing pending"}, balance {fmt(h.rBal)} lREACT, debt {fmt(h.rDebt)}
+        Reactive <Addr ctx={ctx} a={ctx.cfg.reactive} chain={5318007} />: {h.cron ? `Cron on, ${h.pending ?? 0} job(s) pending` : "Cron off, nothing pending"}, {h.rRes !== undefined && <>reserve {fmt(h.rRes)} lREACT, </>}balance {fmt(h.rBal)} lREACT, debt {fmt(h.rDebt)}
       </span>
       <span>
         Escrow <Addr ctx={ctx} a={ctx.cfg.escrow} />: gas budget {fmt(h.budget)}, debt {fmt(h.eDebt)}
