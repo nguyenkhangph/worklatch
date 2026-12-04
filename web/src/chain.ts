@@ -84,7 +84,7 @@ export async function loadCtx(): Promise<Ctx> {
     destChain,
     rChainId: rChain.id,
     rSym: rChain.nativeCurrency.symbol,
-    rName: rChain.id === lasna.id ? "Lasna" : "Reactive",
+    rName: rChain.id === lasna.id ? "Lasna" : "Reactive mainnet",
     dest: createPublicClient({ chain: destChain, transport: http(cfg.destRpc) }) as PublicClient,
     rnk: createPublicClient({ chain: rChain, transport: http(cfg.lasnaRpc) }) as PublicClient,
   };

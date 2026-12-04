@@ -682,7 +682,7 @@ function Proof({ ctx, links, error }: { ctx: Ctx; links: Link[]; error?: string 
     <section className="panel proof">
       <h2>On-chain proof</h2>
       <p className="muted">
-        Every step, with the transaction on {ctx.destChain.name} and the Reactive {ctx.rName} <code>react()</code> transaction that
+        Every step, with the transaction on {ctx.destChain.name} and the {ctx.rChainId === 5318007 ? "Reactive Lasna" : "Reactive mainnet"} <code>react()</code> transaction that
         handled it. Callbacks are cross-checked with <code>rnk_getCallBackLogs</code>.
       </p>
       {error && <p className="bad">Could not read logs: {error}</p>}

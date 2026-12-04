@@ -112,7 +112,7 @@ export default function Receipt({ ctx, id }: { ctx: Ctx; id: bigint }) {
       <section className="panel">
         <h2>Timeline</h2>
         <table className="runs">
-          <thead><tr><th>Step</th><th>Time</th><th>Transaction ({ctx.destChain.name})</th><th>Reactive ({ctx.rName})</th></tr></thead>
+          <thead><tr><th>Step</th><th>Time</th><th>Transaction ({ctx.destChain.name})</th><th>{ctx.rName === "Lasna" ? "Reactive (Lasna)" : "Reactive mainnet"}</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const lasna = r.label === "Settled" && byReactive ? lastReq : undefined;

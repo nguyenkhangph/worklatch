@@ -60,7 +60,7 @@ export default function Judge({ ctx }: { ctx: Ctx }) {
             <a href={explorerAddr(d, ctx.cfg.escrow)} target="_blank" rel="noreferrer"><code>{ctx.cfg.escrow}</code></a>{" "}
             <a className="muted" href={`https://${d === 8453 ? "base" : "eth-sepolia"}.blockscout.com/address/${ctx.cfg.escrow}?tab=contract`} target="_blank" rel="noreferrer">source</a>
           </dd>
-          <dt>Reactive ({ctx.rName})</dt>
+          <dt>Reactive contract ({ctx.rName})</dt>
           <dd>
             <a href={explorerAddr(ctx.rChainId, ctx.cfg.reactive)} target="_blank" rel="noreferrer"><code>{ctx.cfg.reactive}</code></a>
           </dd>

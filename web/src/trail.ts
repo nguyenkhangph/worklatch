@@ -14,7 +14,7 @@ export type Ev = {
 export type CallbackProof = { block: bigint; ok: boolean | null; detail: string };
 
 const CHUNK_DEST = 9_000n; // Base Sepolia: 200 ms blocks, ~30 min per chunk
-const CHUNK_RNK = 9_000n; // Lasna: ~1 s blocks
+const CHUNK_RNK = 9_000n; // Lasna ~1 s blocks, Reactive mainnet ~0.8 s
 const MAX_BACK_CHUNKS = 160;
 
 type RawLog = { topics: Hex[]; data: Hex; transactionHash: Hash; blockNumber: Hex; logIndex: Hex };
@@ -145,17 +145,22 @@ export class Trail {
     return head > CHUNK_DEST ? head - CHUNK_DEST : 0n;
   }
 
-  /** Map the destination timestamp of job creation onto a Lasna block (~1 s blocks), with margin. */
+  /** Map the destination timestamp of job creation onto a Reactive block, with margin. The
+   *  Reactive block time is measured (Lasna ~1 s, mainnet ~0.8 s), not assumed. */
   private async estimateRnkStart(): Promise<bigint> {
-    const cached = safeGet(this.key + ":rnk");
+    const ck = this.key + ":rnk2";
+    const cached = safeGet(ck);
     if (cached) return BigInt(cached);
     const { dest, rnk } = this.ctx;
     const created = await dest.getBlock({ blockNumber: this.createdBlock! });
     const head = await rnk.getBlock();
-    const lag = Number(head.timestamp - created.timestamp);
-    const back = BigInt(Math.max(0, Math.ceil(lag * 1.25) + 300));
+    const SAMPLE = 20_000n;
+    const past = await rnk.getBlock({ blockNumber: head.number > SAMPLE ? head.number - SAMPLE : 0n });
+    const secPerBlock = Math.max(0.2, Number(head.timestamp - past.timestamp) / Number(head.number - past.number || 1n));
+    const lag = Math.max(0, Number(head.timestamp - created.timestamp));
+    const back = BigInt(Math.ceil((lag / secPerBlock) * 1.15) + 300);
     const start = head.number > back ? head.number - back : 0n;
-    safeSet(this.key + ":rnk", start.toString());
+    safeSet(ck, start.toString());
     return start;
   }
 
