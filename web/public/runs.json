@@ -77,6 +77,30 @@
    "react": "0xfde7445657f6c6dd17cda5e9be6310b94a7a2a8f640ca7b7c8c40d99e91ddd86",
    "callback": "0x52d7159f23ad4117fae03086d8e4f8d134fc141ac016225ea8a7d27d53a88860",
    "latency": "72 s after fund (60 s window + 12 s)"
+  },
+  {
+   "branch": "fallback",
+   "job": 5,
+   "what": "Reactive was paused (no lREACT) when this job ran; a day later anyone may settle it by the same rule",
+   "origin": "0x104cecb6b3db81aa96d90274e71249f3715cb170a9d3ace16e3f0f9e04f6f27d",
+   "callback": "0x104cecb6b3db81aa96d90274e71249f3715cb170a9d3ace16e3f0f9e04f6f27d",
+   "latency": "fallbackSettle() 1 day after the deadline: paid the freelancer"
+  },
+  {
+   "branch": "fallback",
+   "job": 6,
+   "what": "never delivered, Reactive paused; fallbackSettle() refunds the client",
+   "origin": "0x50ff01a63799e964fdf71c278364a67a043bca2a702fdb32558f6cdb4b6809af",
+   "callback": "0x50ff01a63799e964fdf71c278364a67a043bca2a702fdb32558f6cdb4b6809af",
+   "latency": "fallbackSettle() 1 day after the deadline: refunded"
+  },
+  {
+   "branch": "fallback",
+   "job": 7,
+   "what": "same as #6",
+   "origin": "0x87aa34e0ca2c5b1356146cd3665bbbb19742766f91006d793ae200fec9d2df6e",
+   "callback": "0x87aa34e0ca2c5b1356146cd3665bbbb19742766f91006d793ae200fec9d2df6e",
+   "latency": "fallbackSettle() 1 day after the deadline: refunded"
   }
  ]
 }

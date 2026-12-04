@@ -64,7 +64,7 @@ The reactive contract ran out of lREACT twice during the run. On Lasna each `rea
 
 - Reactive missed the dispute and the split of job #4 and the refund of job #9 (which happened in the short window before the second pause). After each top-up it kept asking to settle those jobs. The escrow refused every one (`CallbackIgnored`, nothing paid twice), and after `MAX_ATTEMPTS` the reactive contract emitted `GaveUp` and dropped them.
 - Job #10 was refunded only after the top-up, 540 s after funding instead of about 72 s.
-- Jobs #5, #6 and #7 were created while Reactive was paused, so it never saw them. They are settled by anyone calling `fallbackSettle()` one day after their deadlines, the safety net doing its job.
+- Jobs #5, #6 and #7 were created while Reactive was paused, so it never saw them. A day after their deadlines (4 Dec, 20:5x UTC+7) a plain wallet called `fallbackSettle()` on each, the safety net doing its job: job #5 had been delivered, so it was paid to the freelancer (`JobReleased`, reason `Fallback`) [`0x104cecb6…f6f27d`](https://sepolia.etherscan.io/tx/0x104cecb6b3db81aa96d90274e71249f3715cb170a9d3ace16e3f0f9e04f6f27d); jobs #6 and #7 were never delivered, so the client was refunded (`JobRefunded`, `viaReactive = false`) [`0x50ff01a6…6809af`](https://sepolia.etherscan.io/tx/0x50ff01a63799e964fdf71c278364a67a043bca2a702fdb32558f6cdb4b6809af) and [`0x87aa34e0…d2df6e`](https://sepolia.etherscan.io/tx/0x87aa34e0ca2c5b1356146cd3665bbbb19742766f91006d793ae200fec9d2df6e). No v2 job is left open.
 
 After the last top-up: 0 jobs pending, Cron unsubscribed, debt 0 on both sides.
 
